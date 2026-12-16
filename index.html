@@ -17,22 +17,23 @@ body{background:radial-gradient(900px 480px at 85% -8%,#8B5CF622,transparent 65%
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 .proj.pc{cursor:pointer}
 .pcols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start;margin-top:4px}
-.gold{--tx:#5c1a24;--tx2:#7d3a3e;--line:#5c1a2430;--bad:#b42318;--warn:#8a4b00;--ac2:#7f2630;color:var(--tx);background:linear-gradient(135deg,#fff3c4,#ffd96a);border-radius:26px;padding:18px;display:flex;flex-direction:column;gap:14px;min-width:0;color-scheme:light}
-.gold h2{text-align:center;font-size:20px;color:#7f2630}
-.gold .row,.gold .gbox{background:#fff;border:1px solid var(--line);border-radius:16px}
-.gold .tag{background:#5c1a2412}
-.gold .ck{border-color:#7f263080;color:transparent}.gold .done .ck{color:#fff}
-.gold .gbox{display:flex;flex-direction:column;align-items:stretch;gap:6px;padding:12px}
-.gold .gbox input,.gold .gbox textarea{background:none;border:0;width:100%;color:var(--tx)}
-.gold .gbox input{font-weight:700}
-.gold .gbox textarea{resize:none;overflow:hidden;min-height:64px;line-height:1.55}
+.gold{display:flex;flex-direction:column;gap:14px}
+.gold h2{font-size:15px}
+.gold .gbox{display:flex;flex-direction:column;gap:6px;padding:12px;border-radius:12px;background:#ffffff06;border:1px solid var(--line)}
+.gold .gbox input,.gold .gbox textarea{background:none;border:0;width:100%}
+.gold .gbox input{font-weight:600}
+.gold .gbox textarea{resize:none;overflow:hidden;min-height:64px;line-height:1.55;color:var(--tx2)}
 .gold .gbox textarea.obs{min-height:320px}
-.gold .gbox:focus-within{outline:2px solid #7f2630}
+.gold .gbox:focus-within{border-color:var(--ac)}
 .gold .gbox input:focus,.gold .gbox textarea:focus{outline:0}
 .gold .gbox .lnk{align-self:flex-end}
-.gold .pill{align-self:flex-start;background:#7f2630;color:#fff;font-weight:700;border-radius:99px;padding:8px 18px}
-.gold .vide{text-align:center;color:var(--tx2);padding:12px 0}
+.gold>.btn{align-self:flex-start}
+.gold .vide{color:var(--tx2);padding:4px 0}
 @media (max-width:900px){.pcols{grid-template-columns:1fr}.gold .gbox textarea.obs{min-height:180px}}
+.obsv{display:block;font-size:10px;font-weight:400;opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.exc{outline:1px dashed var(--warn);outline-offset:-1px}
+.cx{opacity:.5;text-decoration:line-through}
+[data-f][hidden]{display:none}
 </style>
 </head>
 <body>
@@ -487,6 +488,7 @@ function clean(k,v){
     for(const f of['start','end'])if(f in o&&!isTime(o[f]))o[f]='';
     for(const f of['cur','target','step','amount','prio','upd','goal'])if(f in o)o[f]=num(o[f]);
     if(k==='events'||k==='tx')o.date=isDate(o.date)?o.date:today();
+    if(k==='events'){if(!REPS.some(r=>r[0]===o.rep))o.rep='';o.until=isDate(o.until)?o.until:'';o.days=(Array.isArray(o.days)?o.days:[]).filter(n=>[0,1,2,3,4,5,6].includes(n));o.every=Math.max(1,Math.round(num(o.every,1)));o.serie=o.serie&&isId(o.serie)?o.serie:'';o.orig=isDate(o.orig)?o.orig:'';o.exc=!!o.exc;o.cancel=!!o.cancel}
     if(k==='habits')o.log=(Array.isArray(o.log)?o.log:[]).filter(isDate);
     return o;
   });
@@ -581,9 +583,9 @@ function projView(p){
   const T=L('tasks').filter(t=>t.project===p.id).sort((a,b)=>(+!!a.done-+!!b.done)||sortT(a,b)),N=L('notes').filter(n=>n.project===p.id).sort((a,b)=>(+!!b.pin-+!!a.pin)||b.upd-a.upd);
   return`<div class="page"><button class="lnk" data-a="po-back">‹ Tous les projets</button><div class="ph"><div><h1 style="overflow-wrap:anywhere"><i class="pdot" style="--c:${p.color};width:12px;height:12px;display:inline-block;margin-right:10px"></i>${esc(p.name)}</h1>${p.desc?`<p>${esc(p.desc)}</p>`:''}</div><button class="btn" data-a="pe" data-id="${p.id}">Modifier le projet</button></div>
   <div class="pcols">
-  <section class="gold"><h2>✅ Tâches</h2><div class="list">${T.map(taskRow).join('')||'<p class="vide">Aucune tâche dans ce projet.</p>'}</div><button class="pill" data-a="q" data-k="task" data-p="${p.id}">+ Tâche</button></section>
-  <section class="gold"><h2>📝 Notes</h2><div class="list">${N.map(n=>`<div class="gbox"><input data-nt="${n.id}" value="${esc(n.title)}" placeholder="Titre" aria-label="Titre de la note"><textarea data-n="${n.id}" placeholder="Écris ici…" aria-label="Contenu de la note">${esc(n.body)}</textarea><button class="lnk" data-a="nd" data-id="${n.id}" aria-label="Supprimer la note">Supprimer</button></div>`).join('')||'<p class="vide">Aucune note dans ce projet.</p>'}</div><button class="pill" data-a="pn-new" data-id="${p.id}">+ Note</button></section>
-  <section class="gold"><h2>🔎 Observations</h2><div class="gbox"><textarea class="obs" data-obs="${p.id}" placeholder="Écris tes observations, sans limite…" aria-label="Observations du projet">${esc(p.obs||'')}</textarea></div></section>
+  <section class="card gold"><h2>Tâches</h2><div class="list">${T.map(taskRow).join('')||'<p class="vide">Aucune tâche dans ce projet.</p>'}</div><button class="btn sm" data-a="q" data-k="task" data-p="${p.id}">+ Tâche</button></section>
+  <section class="card gold"><h2>Notes</h2><div class="list">${N.map(n=>`<div class="gbox"><input data-nt="${n.id}" value="${esc(n.title)}" placeholder="Titre" aria-label="Titre de la note"><textarea data-n="${n.id}" placeholder="Écris ici…" aria-label="Contenu de la note">${esc(n.body)}</textarea><button class="lnk" data-a="nd" data-id="${n.id}" aria-label="Supprimer la note">Supprimer</button></div>`).join('')||'<p class="vide">Aucune note dans ce projet.</p>'}</div><button class="btn sm" data-a="pn-new" data-id="${p.id}">+ Note</button></section>
+  <section class="card gold"><h2>Observations</h2><div class="gbox"><textarea class="obs" data-obs="${p.id}" placeholder="Écris tes observations, sans limite…" aria-label="Observations du projet">${esc(p.obs||'')}</textarea></div></section>
   </div></div>`;
 }
 document.addEventListener('change',e=>{const id=e.target.dataset?.nproj;if(!id)return;flushNotes();save('notes',{...byId('notes',id),project:e.target.value});toast(e.target.value?'Note ajoutée au projet':'Note retirée du projet')});
@@ -602,7 +604,7 @@ const hasDemo=()=>['tasks','events','goals','habits','tx','notes','projects'].so
 const HH=44,PXm=HH/60,mm=t=>{const[h,m]=t.split(':').map(Number);return h*60+m},toT=m=>pad(Math.floor(m/60))+':'+pad(m%60);
 const calDur=i=>i.start&&i.end&&i.end>i.start?mm(i.end)-mm(i.start):(i.k==='task'?30:60);
 function calItems(from,to){
-  const E=L('events').filter(e=>e.date>=from&&e.date<=to).map(e=>({k:'event',id:e.id,title:e.title,date:e.date,start:e.start||'',end:e.end||'',color:e.color,done:false}));
+  const E=evs(from,to).map(e=>({k:'event',id:e.id,cls:evCls(e),mark:evMark(e),obs:evObs(e),title:e.title,date:e.date,start:e.start||'',end:e.end||'',color:e.color,done:false}));
   const T=L('tasks').filter(t=>t.due&&t.due>=from&&t.due<=to).map(t=>({k:'task',id:t.id,title:t.title,date:t.due,start:t.start||'',end:t.end||'',color:byId('projects',t.project)?.color||'#9299A8',done:!!t.done}));
   return[...E,...T];
 }
@@ -617,28 +619,88 @@ function gridView(){
   const days=ui.cv==='jour'?[ui.sel]:Array.from({length:7},(_,i)=>add(monday(ui.sel),i)),n=days.length;
   const items=calItems(days[0],days[n-1]),now=new Date(),nowM=now.getHours()*60+now.getMinutes();
   const head=days.map(d=>`<${n>1?'button':'div'} class="wgh ${d===today()?'t':''}" ${n>1?`data-a="cdj" data-d="${d}"`:''}><span>${fd(d,{weekday:'short'}).replace('.','')}</span><b>${D(d).getDate()}</b></${n>1?'button':'div'}>`).join('');
-  const free=days.map(d=>`<div class="gfree" data-free="${d}">${items.filter(i=>i.date===d&&!i.start).map(i=>`<div class="chip2 ${i.done?'done':''}" ${bkAttr(i)} style="--c:${i.color}">${i.k==='task'?`<span class="bkc" data-a="tt" data-id="${i.id}" role="checkbox" aria-checked="${i.done}" aria-label="Terminer">${ic('tick',9)}</span>`:''}${esc(i.title)}</div>`).join('')}</div>`).join('');
+  const free=days.map(d=>`<div class="gfree" data-free="${d}">${items.filter(i=>i.date===d&&!i.start).map(i=>`<div class="chip2 ${i.cls||''} ${i.done?'done':''}" ${bkAttr(i)} style="--c:${i.color}">${i.k==='task'?`<span class="bkc" data-a="tt" data-id="${i.id}" role="checkbox" aria-checked="${i.done}" aria-label="Terminer">${ic('tick',9)}</span>`:''}${i.mark||''}${esc(i.title)}${i.obs||''}</div>`).join('')}</div>`).join('');
   const cols=days.map(d=>{
     const timed=items.filter(i=>i.date===d&&i.start).map(i=>({i,a:mm(i.start),b:mm(i.start)+Math.max(calDur(i),25)})).sort((x,y)=>x.a-y.a);
-    return`<div class="gc ${d===today()?'t':''}" data-col="${d}" data-a="cell" data-d="${d}" aria-label="${fd(d,{weekday:'long',day:'numeric',month:'long'})}">${Array.from({length:24},()=>'<div class="hl"></div>').join('')}${d===today()?`<div class="nowl" style="top:${nowM*PXm}px"></div>`:''}${lanes(timed).map(({i,a,l,n:nn})=>{const dur=calDur(i),h=Math.max(20,dur*PXm-2);return`<div class="bk ${i.done?'done':''}" ${bkAttr(i)} style="--c:${i.color};top:${a*PXm}px;height:${h}px;left:calc(${l/nn*100}% + 1px);width:calc(${100/nn}% - 3px)"><b>${i.k==='task'?`<span class="bkc ${i.done?'on':''}" data-a="tt" data-id="${i.id}" role="checkbox" aria-checked="${i.done}" aria-label="Terminer">${ic('tick',9)}</span>`:''}${esc(i.title)}</b>${h>=34?`<span class="bt">${i.start}${i.end&&i.end>i.start?'–'+i.end:''}</span>`:''}</div>`}).join('')}</div>`}).join('');
+    return`<div class="gc ${d===today()?'t':''}" data-col="${d}" data-a="cell" data-d="${d}" aria-label="${fd(d,{weekday:'long',day:'numeric',month:'long'})}">${Array.from({length:24},()=>'<div class="hl"></div>').join('')}${d===today()?`<div class="nowl" style="top:${nowM*PXm}px"></div>`:''}${lanes(timed).map(({i,a,l,n:nn})=>{const dur=calDur(i),h=Math.max(20,dur*PXm-2);return`<div class="bk ${i.cls||''} ${i.done?'done':''}" ${bkAttr(i)} style="--c:${i.color};top:${a*PXm}px;height:${h}px;left:calc(${l/nn*100}% + 1px);width:calc(${100/nn}% - 3px)"><b>${i.k==='task'?`<span class="bkc ${i.done?'on':''}" data-a="tt" data-id="${i.id}" role="checkbox" aria-checked="${i.done}" aria-label="Terminer">${ic('tick',9)}</span>`:''}${i.mark||''}${esc(i.title)}</b>${i.obs||''}${h>=34?`<span class="bt">${i.start}${i.end&&i.end>i.start?'–'+i.end:''}</span>`:''}</div>`}).join('')}</div>`}).join('');
   return`<section class="card wg" style="--n:${n};--hh:${HH}px;padding:0"><div class="wgh corner"></div>${head}<div class="gtm sub">${n>1?'':''}Journée</div>${free}<div class="gtm">${Array.from({length:24},(_,h)=>`<div class="hl"><span>${pad(h)}:00</span></div>`).join('')}</div>${cols}</section><p class="mute" style="margin:10px 4px 0;font-size:12px">Touche une case pour ajouter. Fais glisser un bloc pour le déplacer.</p>`;
 }
 function monthView(){
-  const m=ui.sel.slice(0,7),start=monday(m+'-01'),E=L('events'),T=L('tasks').filter(t=>!t.done&&t.due);let cells='';
+  const m=ui.sel.slice(0,7),start=monday(m+'-01'),E=evs(start,add(start,41)),T=L('tasks').filter(t=>!t.done&&t.due);let cells='';
   for(let i=0;i<42;i++){const d=add(start,i);if(i>=35&&d.slice(0,7)!==m)break;
     const ev=E.filter(e=>e.date===d).sort((a,b)=>(a.start||'').localeCompare(b.start||'')),tk=T.filter(t=>t.due===d);
-    cells+=`<button class="cd ${d.slice(0,7)!==m?'o':''} ${d===today()?'t':''} ${d===ui.sel?'s':''}" data-a="cd" data-d="${d}" aria-label="${fd(d,{weekday:'long',day:'numeric',month:'long'})} : ${ev.length} événement(s), ${tk.length} tâche(s)"><span class="n">${D(d).getDate()}</span>${ev.slice(0,2).map(e=>`<span class="ev" style="--c:${e.color}">${e.start?e.start+' ':''}${esc(e.title)}</span>`).join('')}${ev.length>2||tk.length?`<span class="more">${tk.length?tk.length+' tâche'+(tk.length>1?'s':'')+(ev.length>2?' · ':''):''}${ev.length>2?'+'+(ev.length-2):''}</span>`:''}<span class="dots">${ev.map(e=>`<i style="--c:${e.color}"></i>`).join('')}${tk.map(()=>`<i style="--c:#9299A8"></i>`).join('')}</span></button>`}
+    cells+=`<button class="cd ${d.slice(0,7)!==m?'o':''} ${d===today()?'t':''} ${d===ui.sel?'s':''}" data-a="cd" data-d="${d}" aria-label="${fd(d,{weekday:'long',day:'numeric',month:'long'})} : ${ev.length} événement(s), ${tk.length} tâche(s)"><span class="n">${D(d).getDate()}</span>${ev.slice(0,2).map(e=>`<span class="ev ${evCls(e)}" style="--c:${e.color}">${e.start?e.start+' ':''}${evMark(e)}${esc(e.title)}${evObs(e)}</span>`).join('')}${ev.length>2||tk.length?`<span class="more">${tk.length?tk.length+' tâche'+(tk.length>1?'s':'')+(ev.length>2?' · ':''):''}${ev.length>2?'+'+(ev.length-2):''}</span>`:''}<span class="dots">${ev.map(e=>`<i style="--c:${e.color}"></i>`).join('')}${tk.map(()=>`<i style="--c:#9299A8"></i>`).join('')}</span></button>`}
   const dayE=E.filter(e=>e.date===ui.sel).sort((a,b)=>(a.start||'').localeCompare(b.start||'')),dayT=L('tasks').filter(t=>t.due===ui.sel).sort(sortT);
   return`<div class="grid"><section class="card s8"><div class="cal">${['lun','mar','mer','jeu','ven','sam','dim'].map(j=>`<div class="dn">${j}</div>`).join('')}${cells}</div></section>
-  ${W('s4',fd(ui.sel,{weekday:'long',day:'numeric',month:'long'}),`${dayE.length} événement(s), ${dayT.length} tâche(s)`,`<button class="lnk" data-a="cdj" data-d="${ui.sel}">Ouvrir le jour</button>`,`<div class="list">${dayE.map(e=>`<button class="row" data-a="ee" data-id="${e.id}"><i class="pdot" style="--c:${e.color};width:10px;height:10px"></i><div class="g"><div class="t">${esc(e.title)}</div><div class="m">${e.start?e.start+(e.end?' – '+e.end:''):'Toute la journée'}</div></div></button>`).join('')}${dayT.map(taskRow).join('')}</div>${dayE.length+dayT.length?'':emp('Rien de prévu ce jour-là.')}<div class="row" style="padding:12px 0 0;background:none"><button class="btn sm" data-a="q" data-k="event">${ic('plus',14)}Événement</button><button class="btn sm" data-a="q" data-k="task">${ic('plus',14)}Tâche</button></div>`)}</div>`;
+  ${W('s4',fd(ui.sel,{weekday:'long',day:'numeric',month:'long'}),`${dayE.length} événement(s), ${dayT.length} tâche(s)`,`<button class="lnk" data-a="cdj" data-d="${ui.sel}">Ouvrir le jour</button>`,`<div class="list">${dayE.map(e=>`<button class="row ${evCls(e)}" data-a="ee" data-id="${e.id}"><i class="pdot" style="--c:${e.color};width:10px;height:10px"></i><div class="g"><div class="t">${evMark(e)}${esc(e.title)}</div><div class="m">${e.start?e.start+(e.end?' – '+e.end:''):'Toute la journée'}${e.cancel?' · Annulé':''}</div>${evObs(e)}</div></button>`).join('')}${dayT.map(taskRow).join('')}</div>${dayE.length+dayT.length?'':emp('Rien de prévu ce jour-là.')}<div class="row" style="padding:12px 0 0;background:none"><button class="btn sm" data-a="q" data-k="event">${ic('plus',14)}Événement</button><button class="btn sm" data-a="q" data-k="task">${ic('plus',14)}Tâche</button></div>`)}</div>`;
 }
 function yearView(){
   const y=ui.sel.slice(0,4),cnt={};
-  L('events').forEach(e=>{if(e.date.startsWith(y))cnt[e.date]=(cnt[e.date]||0)+1});L('tasks').forEach(t=>{if(t.due&&t.due.startsWith(y))cnt[t.due]=(cnt[t.due]||0)+1});
+  evs(y+'-01-01',y+'-12-31').forEach(e=>{if(!e.cancel)cnt[e.date]=(cnt[e.date]||0)+1});L('tasks').forEach(t=>{if(t.due&&t.due.startsWith(y))cnt[t.due]=(cnt[t.due]||0)+1});
   return`<div class="yg">${Array.from({length:12},(_,i)=>{const mo=y+'-'+pad(i+1),f=mo+'-01',nd=new Date(+y,i+1,0).getDate();
     return`<section class="card ym"><button class="lnk" style="font-size:14px;color:var(--tx);text-transform:capitalize;margin-bottom:8px" data-a="cmo" data-d="${f}">${fd(f,{month:'long'})}</button><div class="mg">${'<span></span>'.repeat(dow(f))}${Array.from({length:nd},(_,k)=>{const d=mo+'-'+pad(k+1),c=Math.min(3,cnt[d]||0);return`<button class="${c?'l'+c:''} ${d===today()?'t':''}" data-a="cdj" data-d="${d}" title="${fd(d,{day:'numeric',month:'long'})}${cnt[d]?' : '+cnt[d]+' élément(s)':''}" aria-label="${fd(d,{day:'numeric',month:'long'})}">${k+1}</button>`}).join('')}</div></section>`}).join('')}</div>`;
 }
 
+/* ---------- événements récurrents et exceptionnels ---------- */
+const REPS=[['','Aucune répétition'],['d','Tous les jours'],['w','Toutes les semaines'],['2w','Toutes les deux semaines'],['m','Tous les mois'],['y','Tous les ans'],['c','Personnalisée']];
+const gap=(a,b)=>Math.round((D(b)-D(a))/864e5),showObs=()=>get('settings',{}).showObs!==false;
+function occurs(m,d){
+  if(d<m.date||(m.until&&d>m.until))return false;
+  switch(m.rep){case'd':return true;case'w':return gap(m.date,d)%7===0;case'2w':return gap(m.date,d)%14===0;
+    case'm':return d.slice(8)===m.date.slice(8);case'y':return d.slice(5)===m.date.slice(5);
+    case'c':return(m.days?.length?m.days:[dow(m.date)]).includes(dow(d))&&(gap(monday(m.date),monday(d))/7)%(m.every||1)===0}
+  return d===m.date;
+}
+/* occurrences affichées entre deux dates ; une exception (id = série_date) remplace l’occurrence habituelle */
+function evs(from,to){
+  const all=L('events'),ids=new Set(all.map(e=>e.id)),out=[];
+  for(const e of all){
+    if(!e.rep){if(e.date>=from&&e.date<=to)out.push(e);continue}
+    for(let d=e.date>from?e.date:from;d<=to&&!(e.until&&d>e.until);d=add(d,1))
+      if(occurs(e,d)&&!ids.has(e.id+'_'+d))out.push({...e,id:e.id+'@'+d,date:d});
+  }
+  return out.sort((a,b)=>(a.date+(a.start||'')).localeCompare(b.date+(b.start||'')));
+}
+function evGet(id){
+  if(!id.includes('@'))return byId('events',id);
+  const[s,d]=id.split('@'),m=byId('events',s);
+  return m&&{...m,id:s+'_'+d,serie:s,orig:d,date:d,rep:'',until:'',days:[]};
+}
+const evMark=e=>(e.cancel?'✕ ':e.exc?'★ ':e.rep||e.serie?'↻ ':'');
+const evCls=e=>(e.cancel?'cx ':'')+(e.exc?'exc':'');
+const evObs=e=>showObs()&&e.obs?`<small class="obsv">${esc(e.obs)}</small>`:'';
+const upsert=(list,e)=>list.some(x=>x.id===e.id)?list.map(x=>x.id===e.id?e:x):[...list,e];
+function evCommit(list,msg){const prev=L('events');put('events',list);toast(msg,()=>{put('events',prev);render()})}
+function evForm(it={},pre={}){
+  const occ=!!it.serie,series=!!it.rep,fresh=!it.id,rep=v=>v.rep!=='';
+  const fields=[{k:'title',l:'Titre',req:1},{k:'date',l:series||fresh?'Date (début)':'Date',t:'date',req:1},{k:'start',l:'Début',t:'time',half:1},{k:'end',l:'Fin',t:'time',half:1},
+    ...(occ?[]:[{k:'rep',l:'Répétition',t:'select',o:REPS},{k:'days',l:'Jours concernés',t:'days',show:v=>v.rep==='c'},{k:'every',l:'Toutes les … semaines',t:'number',show:v=>v.rep==='c'},{k:'until',l:'Fin de répétition (facultative)',t:'date',show:rep}]),
+    ...(series?[]:[{k:'exc',l:'Événement exceptionnel',t:'select',o:[['','Non'],['1','Oui']],half:1,show:v=>!v.rep},{k:'cancel',l:'Statut',t:'select',o:[['','Maintenu'],['1','Annulé']],half:1,show:v=>!v.rep}]),
+    {k:'color',l:'Couleur',t:'color'},{k:'note',l:'Description',t:'textarea'},{k:'obs',l:'Observation (facultative)',t:'textarea'}];
+  const saved=it.id&&byId('events',it.id);
+  return{title:occ?'Modifier cette occurrence':series?'Modifier toute la série':fresh?'Nouvel événement':'Modifier l’événement',
+    val:{date:ui.sel,color:COLORS[1],rep:'',every:1,...pre,...it,exc:it.exc||occ?'1':'',cancel:it.cancel?'1':''},fields,quiet:1,
+    check:v=>v.start&&v.end&&v.end<=v.start?'La fin doit être après le début.':v.until&&v.rep&&v.until<v.date?'La fin de répétition précède le début.':'',
+    save:v=>{
+      const r=v.rep||'',e={...it,id:it.id||uid(),title:v.title,date:v.date,start:v.start,end:v.end,color:v.color,note:v.note,obs:v.obs,rep:r,until:r?v.until||'':'',days:r==='c'?v.days:[],every:Math.max(1,Math.round(v.every||1)),exc:!r&&!!v.exc,cancel:!r&&!!v.cancel};
+      let list=upsert(L('events'),e);const n=list.length;
+      if(!occ)list=list.filter(x=>x.serie!==e.id||(r&&occurs(e,x.orig)));
+      evCommit(list,n>list.length?`Enregistré. ${n-list.length} exception(s) hors de la nouvelle règle retirée(s).`:'Enregistré');
+    },
+    remove:saved&&(()=>evCommit(L('events').filter(x=>x.id!==it.id&&x.serie!==it.id),occ?'Occurrence habituelle rétablie':'Supprimé')),
+    rmLabel:occ?'Rétablir l’habituel':series?'Supprimer la série':'Supprimer'};
+}
+function evEdit(id){
+  const e=evGet(id);if(!e)return;const m=e.rep?e:e.serie&&byId('events',e.serie);
+  if(!m)return openForm(evForm(e));
+  const one=e.rep?evGet(m.id+'@'+m.date):e,d=$('#dlg');
+  d.innerHTML=`<div class="sheet"><div class="fh"><h3>${esc(e.title)}</h3><button type="button" class="ib" data-a="close" aria-label="Fermer">${ic('x')}</button></div>${e.obs?`<p class="mute" style="margin-bottom:12px">${esc(e.obs)}</p>`:''}<div class="list"><button class="btn" id="ev1">Modifier uniquement cette occurrence</button><button class="btn" id="evS">Modifier toute la série</button></div></div>`;
+  if(!d.open)d.showModal();
+  $('#ev1').onclick=()=>openFormAgain(evForm(byId('events',one.id)||one));
+  $('#evS').onclick=()=>openFormAgain(evForm(m));
+}
+const openFormAgain=o=>{$('#dlg').close();openForm(o)};
+document.addEventListener('click',e=>{if(!e.target.closest('[data-a=ev-obs]'))return;put('settings',{...S(),showObs:!showObs()});render()});
 /* ---------- pages ---------- */
 const PAGES={
 accueil(){
@@ -648,7 +710,7 @@ accueil(){
   const prev=Array.from({length:7},(_,i)=>add(today(),i-13)).reduce((n,d)=>n+T.filter(t=>t.doneAt===d).length,0),tot=sum(cnt,x=>x);
   const delta=prev?Math.round((tot-prev)/prev*100):null;
   const first=todo.filter(t=>true).sort(sortT).slice(0,5),late=todo.filter(overdue).length;
-  const evs=L('events').filter(e=>e.date>=today()).sort((a,b)=>(a.date+(a.start||'')).localeCompare(b.date+(b.start||''))).slice(0,5);
+  const soon=evs(today(),add(today(),366)).filter(e=>!e.cancel).slice(0,5);
   const G=L('goals'),avg=G.length?Math.round(sum(G,g=>Math.min(1,g.cur/g.target))/G.length*100):0;
   const P=L('projects').filter(p=>p.status!=='done').slice(0,4);
   const m=today().slice(0,7),cats={};monthTx(m).filter(x=>x.type==='exp').forEach(x=>cats[x.cat]=(cats[x.cat]||0)+x.amount);
@@ -667,7 +729,7 @@ accueil(){
   ${W('s8','Productivité','Tâches terminées par jour','',`<div class="prod"><div class="pbig"><b>${tot}</b><span>terminées sur 7 jours</span>${delta===null?'':`<em class="${delta<0?'neg':''}">${delta>=0?'+':''}${delta} % vs semaine précédente</em>`}</div><div class="bars">${days.map((d,i)=>`<div class="bc ${d===today()?'t':''}"><div class="bt"><div class="bar ${d===today()?'t':''}" data-v="${cnt[i]}" style="--h:${cnt[i]?20+80*cnt[i]/mx:14}%;animation-delay:${i*50}ms" title="${fd(d,{weekday:'long',day:'numeric',month:'short'})} : ${cnt[i]}"></div></div><span>${fd(d,{weekday:'short'}).slice(0,3)}</span></div>`).join('')}</div></div>`)}
   ${W('s4 glass','Finances',fd(today(),{month:'long'}),lnk('finances','Détails'),cl.length||bud?`<div class="fin"><div class="donut" style="--g:conic-gradient(${donut(cl.map(([c,v])=>[CATS[c]||'#9299A8',v]),sp||1)})"><div><b>${money(sp)}</b><small>dépensés</small></div></div><div class="leg">${cl.slice(0,4).map(([c,v])=>`<div style="--c:${CATS[c]||'#9299A8'}"><i></i><span>${esc(c)}</span><span>${money(v)}</span></div>`).join('')||'<span class="mute">Aucune dépense</span>'}</div></div>${bud?`<div style="margin-top:14px"><div class="gi"><div class="top2"><b>Budget</b><span>${money(Math.max(0,bud-sp))} restants</span></div><div class="bar2 ${sp>bud?'over':''}" style="--p:${Math.min(100,sp/bud*100)}%"><i></i></div></div></div>`:''}`:emp('Aucune dépense ce mois-ci.',`<br><button class="btn sm" data-a="q" data-k="tx">Ajouter une dépense</button>`))}
   ${W('s6','Tâches',late?`${late} en retard`:'À faire en priorité',lnk('taches'),`<input class="qa" id="qa" placeholder="Ajouter une tâche pour aujourd’hui, puis Entrée" aria-label="Ajouter une tâche rapidement"><div class="list">${first.map(taskRow).join('')||emp('Rien à faire. Profites-en !')}</div>`)}
-  ${W('s6','Calendrier','Événements à venir',lnk('calendrier'),`<div class="list">${evs.map(e=>`<button class="row" data-a="ee" data-id="${e.id}" style="--c:${e.color}"><i class="pdot" style="--c:${e.color};width:10px;height:10px"></i><div class="g"><div class="t">${esc(e.title)}</div><div class="m">${rel(e.date)}${e.start?` · ${e.start}${e.end?'–'+e.end:''}`:''}</div></div></button>`).join('')||emp('Aucun événement à venir.',`<br><button class="btn sm" data-a="q" data-k="event">Ajouter un événement</button>`)}</div>`)}
+  ${W('s6','Calendrier','Événements à venir',lnk('calendrier'),`<div class="list">${soon.map(e=>`<button class="row" data-a="ee" data-id="${e.id}" style="--c:${e.color}"><i class="pdot" style="--c:${e.color};width:10px;height:10px"></i><div class="g"><div class="t">${esc(e.title)}</div><div class="m">${rel(e.date)}${e.start?` · ${e.start}${e.end?'–'+e.end:''}`:''}</div></div></button>`).join('')||emp('Aucun événement à venir.',`<br><button class="btn sm" data-a="q" data-k="event">Ajouter un événement</button>`)}</div>`)}
   ${W('s4','Objectifs',G.length?`${avg} % en moyenne`:'',lnk('objectifs'),G.length?`<div class="gl">${G.slice(0,4).map(g=>`<div class="gi" style="--c:${g.color}"><div class="top2"><b>${esc(g.title)}</b><span>${g.cur}/${g.target} ${esc(g.unit||'')}</span></div><div class="bar2" style="--p:${Math.min(100,g.cur/g.target*100)}%"><i></i></div></div>`).join('')}</div>`:emp('Aucun objectif.',`<br><button class="btn sm" data-a="q" data-k="goal">Créer un objectif</button>`))}
   ${W('s4','Habitudes','Aujourd’hui',lnk('habitudes'),H.length?`<div class="list">${H.slice(0,5).map(h=>{const on=habitDone(h,today());return`<div class="row ${on?'done':''}"><button class="ck" data-a="ht" data-id="${h.id}" data-d="${today()}" aria-label="${on?'Décocher':'Cocher'} ${esc(h.name)}">${ic('tick',14)}</button><div class="g"><div class="t">${esc(h.name)}</div></div>${streak(h)?`<span class="tag warn">${ic('flame',12)}${streak(h)} j</span>`:''}</div>`}).join('')}</div>`:emp('Aucune habitude.',`<br><button class="btn sm" data-a="q" data-k="habit">Créer une habitude</button>`))}
   ${W('s4','Projets','En cours',lnk('projets'),P.length?`<div class="gl">${P.map(p=>{const r=projProg(p);return`<div class="gi" style="--c:${p.color}"><div class="top2"><b>${esc(p.name)}</b><span>${r.d}/${r.n} tâches</span></div><div class="bar2" style="--p:${r.pct}%"><i></i></div></div>`}).join('')}</div>`:emp('Aucun projet en cours.',`<br><button class="btn sm" data-a="q" data-k="project">Créer un projet</button>`))}
@@ -686,7 +748,7 @@ taches(){
 calendrier(){
   const cv=ui.cv,sel=ui.sel,m=sel.slice(0,7);
   const title={jour:fd(sel,{weekday:'long',day:'numeric',month:'long',year:'numeric'}),semaine:(()=>{const a=monday(sel),z=add(a,6);return fd(a,{day:'numeric',month:a.slice(0,7)===z.slice(0,7)?undefined:'short'})+' – '+fd(z,{day:'numeric',month:'long',year:'numeric'})})(),mois:fd(m+'-01',{month:'long',year:'numeric'}),annee:sel.slice(0,4)}[cv];
-  return`<div class="page"><div class="ph"><div><h1 style="text-transform:capitalize">${title}</h1><p>Événements, et tâches placées dans le temps</p></div><div class="row" style="padding:0;background:none;flex-wrap:wrap"><button class="ib" data-a="cm" data-n="-1" aria-label="Précédent">${ic('left')}</button><button class="btn" data-a="cm" data-n="0">Aujourd’hui</button><button class="ib" data-a="cm" data-n="1" aria-label="Suivant">${ic('right')}</button><button class="btn pri" data-a="q" data-k="event">${ic('plus')}Événement</button></div></div>
+  return`<div class="page"><div class="ph"><div><h1 style="text-transform:capitalize">${title}</h1><p>Événements, et tâches placées dans le temps</p></div><div class="row" style="padding:0;background:none;flex-wrap:wrap"><button class="ib" data-a="cm" data-n="-1" aria-label="Précédent">${ic('left')}</button><button class="btn" data-a="cm" data-n="0">Aujourd’hui</button><button class="ib" data-a="cm" data-n="1" aria-label="Suivant">${ic('right')}</button><button class="btn pri" data-a="q" data-k="event">${ic('plus')}Événement</button><button class="btn" data-a="ev-obs">${showObs()?'Masquer':'Afficher'} les observations</button></div></div>
   <div class="seg" style="margin-bottom:14px;width:max-content;max-width:100%">${[['jour','Jour'],['semaine','Semaine'],['mois','Mois'],['annee','Année']].map(([k,n])=>`<button data-a="cv" data-k="${k}" aria-pressed="${cv===k}">${n}</button>`).join('')}</div>
   ${cv==='mois'?monthView():cv==='annee'?yearView():gridView()}</div>`;
 },
@@ -748,7 +810,7 @@ function render(){
 function notifs(){
   const n=[],T=L('tasks').filter(overdue);
   if(T.length)n.push({t:`${T.length} tâche${T.length>1?'s':''} en retard`,s:esc(T[0].title)+(T.length>1?' et d’autres':''),p:'taches',f:'late'});
-  L('events').filter(e=>e.date===today()).forEach(e=>n.push({t:esc(e.title),s:'Aujourd’hui'+(e.start?' à '+e.start:''),p:'calendrier'}));
+  evs(today(),today()).filter(e=>!e.cancel).forEach(e=>n.push({t:esc(e.title),s:'Aujourd’hui'+(e.start?' à '+e.start:''),p:'calendrier'}));
   const H=L('habits').filter(h=>!habitDone(h,today()));if(H.length)n.push({t:`${H.length} habitude${H.length>1?'s':''} à cocher`,s:esc(H.map(h=>h.name).slice(0,2).join(', ')),p:'habitudes'});
   L('goals').filter(g=>g.deadline&&g.cur<g.target&&g.deadline>=today()&&g.deadline<=add(today(),7)).forEach(g=>n.push({t:'Échéance proche : '+esc(g.title),s:rel(g.deadline),p:'objectifs'}));
   return n;
@@ -764,16 +826,18 @@ let fctx=null;
 function fieldHtml(f,v){
   const id='f_'+f.k,val=v??f.def??'';
   let h;
-  if(f.t==='textarea')h=`<textarea class="in" id="${id}" rows="3" placeholder="${esc(f.ph||'')}">${esc(val)}</textarea>`;
+  if(f.t==='days')h=`<div id="${id}" style="display:flex;flex-wrap:wrap;gap:10px">${['lun','mar','mer','jeu','ven','sam','dim'].map((j,i)=>`<label><input type="checkbox" value="${i}" ${(v||[]).includes(i)?'checked':''}> ${j}</label>`).join('')}</div>`;
+  else if(f.t==='textarea')h=`<textarea class="in" id="${id}" rows="3" placeholder="${esc(f.ph||'')}">${esc(val)}</textarea>`;
   else if(f.t==='select')h=`<select class="in" id="${id}">${f.o.map(([a,b])=>`<option value="${esc(a)}" ${String(a)===String(val)?'selected':''}>${esc(b)}</option>`).join('')}</select>`;
   else if(f.t==='color')h=`<div class="sw" role="radiogroup" aria-label="${f.l}">${COLORS.map(c=>`<label><input type="radio" name="${id}" value="${c}" ${(val||COLORS[0])===c?'checked':''}><i style="--c:${c}"></i></label>`).join('')}</div>`;
   else h=`<input class="in" id="${id}" type="${f.t||'text'}" value="${esc(val)}" placeholder="${esc(f.ph||'')}" ${f.t==='number'?'step="any" inputmode="decimal"':''} ${f.t==='number'||f.t==='date'||f.t==='time'?'':'maxlength="120"'}>`;
-  return`<div class="${f.half?'half':''}"><label class="l" ${f.t==='color'?'':`for="${id}"`}>${f.l}${f.req?' *':''}</label>${h}</div>`;
+  return`<div data-f="${f.k}" class="${f.half?'half':''}"><label class="l" ${f.t==='color'?'':`for="${id}"`}>${f.l}${f.req?' *':''}</label>${h}</div>`;
 }
 function openForm(o){
   fctx=o;const d=$('#dlg');
-  d.innerHTML=`<form class="sheet" id="frm" novalidate><div class="fh"><h3>${esc(o.title)}</h3><button type="button" class="ib" data-a="close" aria-label="Fermer">${ic('x')}</button></div><div class="fg">${o.fields.map(f=>fieldHtml(f,o.val?.[f.k])).join('')}</div><div class="fa">${o.remove?'<button type="button" class="btn danger" data-a="rm">Supprimer</button>':'<span></span>'}<button class="btn pri">Enregistrer</button></div></form>`;
-  d.showModal();growAll(d);if(!matchMedia('(pointer:coarse)').matches)$('#f_'+o.fields[0]?.k)?.focus();
+  d.innerHTML=`<form class="sheet" id="frm" novalidate><div class="fh"><h3>${esc(o.title)}</h3><button type="button" class="ib" data-a="close" aria-label="Fermer">${ic('x')}</button></div><div class="fg">${o.fields.map(f=>fieldHtml(f,o.val?.[f.k])).join('')}</div><div class="fa">${o.remove?'<button type="button" class="btn danger" data-a="rm">'+(o.rmLabel||'Supprimer')+'</button>':'<span></span>'}<button class="btn pri">Enregistrer</button></div></form>`;
+  d.showModal();growAll(d);
+  const vis=()=>{const v={rep:$('#f_rep')?.value||''};for(const x of o.fields)if(x.show)d.querySelector(`[data-f="${x.k}"]`).hidden=!x.show(v)};$('#f_rep')?.addEventListener('change',vis);vis();if(!matchMedia('(pointer:coarse)').matches)$('#f_'+o.fields[0]?.k)?.focus();
 }
 document.addEventListener('submit',e=>{
   if(e.target.id!=='frm')return;e.preventDefault();
@@ -781,6 +845,7 @@ document.addEventListener('submit',e=>{
   for(const f of fctx.fields){
     const id='f_'+f.k;let x;
     if(f.t==='color')x=document.querySelector(`input[name="${id}"]:checked`)?.value;
+    else if(f.t==='days')x=[...document.querySelectorAll('#'+id+' :checked')].map(c=>+c.value);
     else{const el=$('#'+id);x=el.value.trim();if(f.t==='number'){x=x===''?(f.req?NaN:null):parseFloat(x.replace(',','.'));}}
     const empty=x===''||x===null||(typeof x==='number'&&isNaN(x));
     if(f.req&&empty){bad=true;$('#'+id)?.classList.add('err')}
@@ -796,9 +861,7 @@ const FORMS={
 task:(it={},pre={})=>({title:it.id?'Modifier la tâche':'Nouvelle tâche',val:{due:today(),prio:2,...pre,...it},fields:[{k:'title',l:'Titre',req:1},{k:'due',l:'Date',t:'date',half:1},{k:'prio',l:'Priorité',t:'select',o:[[1,'Haute'],[2,'Normale'],[3,'Basse']],half:1},{k:'start',l:'Début (facultatif)',t:'time',half:1},{k:'end',l:'Fin',t:'time',half:1},{k:'project',l:'Projet',t:'select',o:projOpts()},{k:'note',l:'Notes',t:'textarea'}],
   check:v=>v.start&&v.end&&v.end<=v.start?'La fin doit être après le début.':v.start&&!v.due?'Choisis une date pour placer la tâche dans le calendrier.':'',
   save:v=>save('tasks',{...it,id:it.id||uid(),title:v.title,due:v.due||null,start:v.start,end:v.end,prio:+v.prio,project:v.project||'',note:v.note,done:!!it.done,doneAt:it.doneAt||null}),remove:it.id&&(()=>del('tasks',it.id))}),
-event:(it={},pre={})=>({title:it.id?'Modifier l’événement':'Nouvel événement',val:{date:ui.sel,color:COLORS[1],...pre,...it},fields:[{k:'title',l:'Titre',req:1},{k:'date',l:'Date',t:'date',req:1},{k:'start',l:'Début',t:'time',half:1},{k:'end',l:'Fin',t:'time',half:1},{k:'color',l:'Couleur',t:'color'},{k:'note',l:'Notes',t:'textarea'}],
-  check:v=>v.start&&v.end&&v.end<=v.start?'La fin doit être après le début.':'',
-  save:v=>save('events',{...it,id:it.id||uid(),title:v.title,date:v.date,start:v.start,end:v.end,color:v.color,note:v.note}),remove:it.id&&(()=>del('events',it.id))}),
+event:(it,pre)=>evForm(it,pre),
 goal:(it={})=>({title:it.id?'Modifier l’objectif':'Nouvel objectif',val:{cur:0,step:1,color:COLORS[0],...it},fields:[{k:'title',l:'Objectif',req:1,ph:'Lire 12 livres'},{k:'cur',l:'Progression actuelle',t:'number',half:1,req:1},{k:'target',l:'Cible',t:'number',half:1,req:1},{k:'unit',l:'Unité',half:1,ph:'livres'},{k:'step',l:'Pas du bouton +',t:'number',half:1,req:1},{k:'deadline',l:'Échéance',t:'date'},{k:'color',l:'Couleur',t:'color'}],
   check:v=>v.target<=0?'La cible doit être supérieure à 0.':v.step<=0?'Le pas doit être supérieur à 0.':'',
   save:v=>save('goals',{...it,id:it.id||uid(),title:v.title,cur:v.cur,target:v.target,unit:v.unit,step:v.step,deadline:v.deadline||null,color:v.color}),remove:it.id&&(()=>del('goals',it.id))}),
@@ -823,7 +886,7 @@ function searchItems(q){
   NAV.forEach(([k,n,i])=>{if(m(n))R('Aller à',i,n,'',()=>go(k))});
   if(!q)return out;
   L('tasks').filter(t=>m(t.title,t.note)).slice(0,30).forEach(t=>R('Tâches','check',t.title,t.done?'Terminée':t.due?rel(t.due):'',()=>{go('taches');edit('task','tasks',t.id)}));
-  L('events').filter(e=>m(e.title,e.note)).slice(0,30).forEach(e=>R('Événements','calendar',e.title,rel(e.date),()=>{ui.month=e.date.slice(0,7);ui.sel=e.date;go('calendrier');edit('event','events',e.id)}));
+  L('events').filter(e=>m(e.title,e.note,e.obs)).slice(0,30).forEach(e=>R('Événements','calendar',e.title,rel(e.date),()=>{ui.month=e.date.slice(0,7);ui.sel=e.date;go('calendrier');evEdit(e.id)}));
   L('goals').filter(g=>m(g.title)).slice(0,30).forEach(g=>R('Objectifs','target',g.title,`${g.cur}/${g.target}`,()=>{go('objectifs');edit('goal','goals',g.id)}));
   L('habits').filter(h=>m(h.name)).slice(0,30).forEach(h=>R('Habitudes','repeat',h.name,'',()=>{go('habitudes');edit('habit','habits',h.id)}));
   L('projects').filter(p=>m(p.name,p.desc,p.obs)).slice(0,30).forEach(p=>R('Projets','folder',p.name,'',()=>openProj(p.id)));
@@ -1198,12 +1261,12 @@ function addAt(d,st){
 let bd=null,noClick=0;
 function moveItem(k,id,date,start,quiet){
   let prev;
-  if(k==='event'){const e=byId('events',id);prev=e;const had=e.start&&e.end&&e.end>e.start,dur=had?mm(e.end)-mm(e.start):60;
-    save('events',start===null?{...e,date,start:'',end:''}:{...e,date,start,end:toT(Math.min(1439,mm(start)+dur))})}
+  if(k==='event'){const e=evGet(id);prev=L('events');const had=e.start&&e.end&&e.end>e.start,dur=had?mm(e.end)-mm(e.start):60;
+    const n=start===null?{...e,date,start:'',end:''}:{...e,date,start,end:toT(Math.min(1439,mm(start)+dur))};if(e.serie)n.exc=true;put('events',upsert(L('events'),n))}
   else{const t=byId('tasks',id);prev=t;const dur=t.start&&t.end&&t.end>t.start?mm(t.end)-mm(t.start):30;
     save('tasks',start===null?{...t,due:date,start:'',end:''}:{...t,due:date,start,end:toT(Math.min(1439,mm(start)+dur))})}
   render();
-  if(!quiet)toast('Déplacé au '+fd(date,{weekday:'long',day:'numeric'})+(start?' à '+start:''),()=>{save(k==='event'?'events':'tasks',prev);render()});
+  if(!quiet)toast('Déplacé au '+fd(date,{weekday:'long',day:'numeric'})+(start?' à '+start:''),()=>{k==='event'?put('events',prev):save('tasks',prev);render()});
 }
 document.addEventListener('pointerdown',e=>{
   const el=e.target.closest('[data-bk]');if(!el||e.target.closest('.bkc')||bd||e.button>0)return;
@@ -1252,14 +1315,14 @@ document.addEventListener('click',async e=>{
   case 'q':{ui.pop=null;const k=b.dataset.k;if(k==='note')newNote();else openForm(FORMS[k]({},k==='task'&&b.dataset.p?{project:b.dataset.p}:k==='task'&&ui.page==='projets'&&ui.proj?{project:ui.proj}:k==='task'&&ui.page==='calendrier'?{due:ui.sel}:{}));break}
   case 'tt':{const t=byId('tasks',id);save('tasks',{...t,done:!t.done,doneAt:t.done?null:today()});render();break}
   case 'te':edit('task','tasks',id);break;
-  case 'ee':edit('event','events',id);break;
+  case 'ee':evEdit(id);break;
   case 'ge':edit('goal','goals',id);break;
   case 'po':openProj(id);break;
   case 'po-back':flushNotes();ui.proj='';render();break;
   case 'pe':flushNotes();edit('project','projects',id);break;
   case 'he':edit('habit','habits',id);break;
   case 'xe':edit('tx','tx',id);break;
-  case 'rm':if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Confirmer la suppression';return}fctx.remove();$('#dlg').close();render();toast('Supprimé');break;
+  case 'rm':if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Confirmer la suppression';return}fctx.remove();$('#dlg').close();render();if(!fctx.quiet)toast('Supprimé');break;
   case 'tf':ui.tf=b.dataset.k;render();break;
   case 'pf':ui.pf='';render();break;
   case 'pv':ui.pf=id;ui.tf='all';go('taches');break;
