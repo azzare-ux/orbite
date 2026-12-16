@@ -694,10 +694,26 @@ function evEdit(id){
   const e=evGet(id);if(!e)return;const m=e.rep?e:e.serie&&byId('events',e.serie);
   if(!m)return openForm(evForm(e));
   const one=e.rep?evGet(m.id+'@'+m.date):e,d=$('#dlg');
-  d.innerHTML=`<div class="sheet"><div class="fh"><h3>${esc(e.title)}</h3><button type="button" class="ib" data-a="close" aria-label="Fermer">${ic('x')}</button></div>${e.obs?`<p class="mute" style="margin-bottom:12px">${esc(e.obs)}</p>`:''}<div class="list"><button class="btn" id="ev1">Modifier uniquement cette occurrence</button><button class="btn" id="evS">Modifier toute la série</button></div></div>`;
+  d.innerHTML=`<div class="sheet"><div class="fh"><h3>${esc(e.title)}</h3><button type="button" class="ib" data-a="close" aria-label="Fermer">${ic('x')}</button></div>${e.obs?`<p class="mute" style="margin-bottom:12px">${esc(e.obs)}</p>`:''}<div class="list"><button class="btn" id="ev1">Modifier uniquement cette occurrence</button><button class="btn" id="evS">Modifier toute la série</button></div><label class="l" for="evN" style="margin-top:16px">Supprimer exceptionnellement, à partir du ${fd(e.orig||one.orig,{day:'numeric',month:'long'})}, pendant (semaines)</label><input class="in" id="evN" type="number" min="1" max="104" value="1" inputmode="numeric"><div class="list" style="margin-top:8px"><button class="btn danger" id="evOff">Supprimer ces semaines</button><button class="btn" id="evOn">Rétablir ces semaines</button></div></div>`;
   if(!d.open)d.showModal();
   $('#ev1').onclick=()=>openFormAgain(evForm(byId('events',one.id)||one));
+  $('#evOff').onclick=()=>pause(m,e.orig||one.orig,+$('#evN').value,true);
+  $('#evOn').onclick=()=>pause(m,e.orig||one.orig,+$('#evN').value,false);
   $('#evS').onclick=()=>openFormAgain(evForm(m));
+}
+/* suppression temporaire : annule (ou rétablit) les occurrences de n semaines, sans toucher à la série */
+function pause(m,from,n,off){
+  if(!Number.isInteger(n)||n<1||n>104)return toast('Indique un nombre de semaines entre 1 et 104.');
+  const to=add(from,7*n-1);let list=L('events'),c=0;
+  for(let d=from;d<=to;d=add(d,1)){
+    if(!occurs(m,d))continue;
+    const id=m.id+'_'+d,x=list.find(e=>e.id===id);
+    if(off){if(x?.cancel)continue;list=upsert(list,{...(x||evGet(m.id+'@'+d)),cancel:true,susp:!x})}
+    else{if(!x?.cancel)continue;list=x.susp?list.filter(e=>e.id!==id):upsert(list,{...x,cancel:false})}
+    c++;
+  }
+  $('#dlg').close();if(!c)return toast('Aucune occurrence à changer sur cette période.');
+  evCommit(list,`${c} occurrence(s) ${off?'supprimée(s)':'rétablie(s)'}`);render();
 }
 const openFormAgain=o=>{$('#dlg').close();openForm(o)};
 document.addEventListener('click',e=>{if(!e.target.closest('[data-a=ev-obs]'))return;put('settings',{...S(),showObs:!showObs()});render()});
