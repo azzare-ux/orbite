@@ -15,6 +15,24 @@ html,body{height:100%}
 body{background:radial-gradient(900px 480px at 85% -8%,#8B5CF622,transparent 65%),radial-gradient(700px 400px at 0% 100%,#38BDF810,transparent 60%),var(--bg);background-attachment:fixed;color:var(--tx);font:14px/1.5 Inter,Geist,system-ui,-apple-system,'Segoe UI',sans-serif;-webkit-font-smoothing:antialiased}
 .pdfhl{position:absolute;background:#FBBF2466;pointer-events:none}.ed{min-height:320px;line-height:1.7;overflow-x:auto}.ed :is(h2,h3,p,pre,blockquote,table){margin:0 0 10px}.ed :is(ul,ol){padding-left:22px}.ed td,.ed th{border:1px solid var(--line);padding:6px 10px;min-width:60px}.ed blockquote{border-left:3px solid var(--ac);padding-left:12px}.ed pre{white-space:pre-wrap;background:var(--bg2);padding:10px;border-radius:8px}.ed a{color:var(--ac2)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.proj.pc{cursor:pointer}
+.pcols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start;margin-top:4px}
+.gold{--tx:#5c1a24;--tx2:#7d3a3e;--line:#5c1a2430;--bad:#b42318;--warn:#8a4b00;--ac2:#7f2630;color:var(--tx);background:linear-gradient(135deg,#fff3c4,#ffd96a);border-radius:26px;padding:18px;display:flex;flex-direction:column;gap:14px;min-width:0;color-scheme:light}
+.gold h2{text-align:center;font-size:20px;color:#7f2630}
+.gold .row,.gold .gbox{background:#fff;border:1px solid var(--line);border-radius:16px}
+.gold .tag{background:#5c1a2412}
+.gold .ck{border-color:#7f263080;color:transparent}.gold .done .ck{color:#fff}
+.gold .gbox{display:flex;flex-direction:column;align-items:stretch;gap:6px;padding:12px}
+.gold .gbox input,.gold .gbox textarea{background:none;border:0;width:100%;color:var(--tx)}
+.gold .gbox input{font-weight:700}
+.gold .gbox textarea{resize:none;overflow:hidden;min-height:64px;line-height:1.55}
+.gold .gbox textarea.obs{min-height:320px}
+.gold .gbox:focus-within{outline:2px solid #7f2630}
+.gold .gbox input:focus,.gold .gbox textarea:focus{outline:0}
+.gold .gbox .lnk{align-self:flex-end}
+.gold .pill{align-self:flex-start;background:#7f2630;color:#fff;font-weight:700;border-radius:99px;padding:8px 18px}
+.gold .vide{text-align:center;color:var(--tx2);padding:12px 0}
+@media (max-width:900px){.pcols{grid-template-columns:1fr}.gold .gbox textarea.obs{min-height:180px}}
 </style>
 </head>
 <body>
@@ -455,7 +473,7 @@ function clean(k,v){
   if(k==='settings'){const o=v&&typeof v==='object'?v:{};return{...o,name:str(o.name),budget:Math.max(0,num(o.budget)),cur:str(o.cur).replace(/[<>&"']/g,'').slice(0,4)||'€'}}
   return(Array.isArray(v)?v:[]).filter(x=>x&&typeof x==='object').map(x=>{
     const o={...x};o.id=isId(o.id)?String(o.id):uid();
-    for(const f of['title','name','desc','note','body','label','unit','cat','project','icon','parent'])if(f in o)o[f]=str(o[f]);
+    for(const f of['title','name','desc','note','body','label','unit','cat','project','icon','parent','obs'])if(f in o)o[f]=str(o[f]);
     if(o.project&&!isId(o.project))o.project='';if(o.parent&&!isId(o.parent))o.parent='';
     if('order'in o)o.order=num(o.order);
     if('banner'in o&&!/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(o.banner))o.banner='';
@@ -544,11 +562,11 @@ const income=m=>sum(monthTx(m).filter(x=>x.type==='inc'),x=>x.amount);
 const projProg=p=>{const t=L('tasks').filter(x=>x.project===p.id);return{n:t.length,d:t.filter(x=>x.done).length,pct:t.length?Math.round(t.filter(x=>x.done).length/t.length*100):0}};
 
 /* ---------- état de l'interface ---------- */
-const ui={cv:'semaine',needScroll:true,page:'accueil',collapsed:false,month:today().slice(0,7),sel:today(),tf:'todo',pf:'',fm:today().slice(0,7),pop:null};
+const ui={cv:'semaine',needScroll:true,page:'accueil',collapsed:false,month:today().slice(0,7),sel:today(),tf:'todo',pf:'',proj:'',fm:today().slice(0,7),pop:null};
 const saveUi=()=>{try{localStorage.setItem('orbite-ui',JSON.stringify({collapsed:ui.collapsed}))}catch(e){}};
 const NAV=[['accueil','Accueil','home'],['formations','Formations','book'],['calendrier','Calendrier','calendar'],['taches','Tâches','check'],['objectifs','Objectifs','target'],['projets','Projets','folder'],['finances','Finances','wallet'],['habitudes','Habitudes','repeat'],['notes','Notes','note'],['parametres','Paramètres','sliders']];
 const MOBILE=['accueil','taches','calendrier','habitudes'];
-function go(p){if(p==='calendrier')ui.needScroll=true;ui.page=p;ui.pop=null;if(location.hash.slice(1)!==p)history.replaceState(null,'','#'+p);scrollTo(0,0);render()}
+function go(p){if(p==='calendrier')ui.needScroll=true;ui.page=p;ui.proj='';ui.pop=null;if(location.hash.slice(1)!==p)history.replaceState(null,'','#'+p);scrollTo(0,0);render()}
 addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(PAGES[h]&&h!==ui.page){ui.page=h;render()}});
 
 /* ---------- briques d'affichage ---------- */
@@ -557,11 +575,21 @@ const lnk=(p,t='Voir tout')=>`<button class="lnk" data-a="nav" data-p="${p}">${t
 const emp=(t,btn)=>`<div class="empty">${t}${btn||''}</div>`;
 const inPeriod=t=>{const p=ui.pd,d=t.due;if(!p)return true;if(p==='sans')return!d;if(!d)return false;if(p==='jour')return d===today();if(p==='semaine'){const a=monday(today());return d>=a&&d<=add(a,6)}if(p==='mois')return d.slice(0,7)===today().slice(0,7);return d===(ui.pdd||today())};
 document.addEventListener('change',e=>{const k=e.target.dataset?.flt;if(k){ui[k]=e.target.value;render()}});
-const projNotes=id=>`<div class="list" style="margin:8px 0">${L('notes').filter(n=>n.project===id).map(n=>`<button class="row" data-a="pn-open" data-id="${n.id}">${ic('note',16)}<span class="g t">${esc(n.title||n.body.slice(0,40)||'Note sans titre')}</span></button>`).join('')}<button class="lnk" data-a="pn-new" data-id="${id}">+ Note</button></div>`;
+const projNotes=id=>{const N=L('notes').filter(n=>n.project===id);return N.length?`<div class="list">${N.map(n=>`<button class="row" data-a="pn-open" data-id="${n.id}">${ic('note',16)}<span class="g t">${esc(n.title||n.body.slice(0,40)||'Note sans titre')}</span></button>`).join('')}</div>`:''};
+function openProj(id,focus){flushNotes();ui.page='projets';ui.proj=id;ui.pop=null;history.replaceState(null,'','#projets');scrollTo(0,0);render();if(focus)$(focus)?.focus()}
+function projView(p){
+  const T=L('tasks').filter(t=>t.project===p.id).sort((a,b)=>(+!!a.done-+!!b.done)||sortT(a,b)),N=L('notes').filter(n=>n.project===p.id).sort((a,b)=>(+!!b.pin-+!!a.pin)||b.upd-a.upd);
+  return`<div class="page"><button class="lnk" data-a="po-back">‹ Tous les projets</button><div class="ph"><div><h1 style="overflow-wrap:anywhere"><i class="pdot" style="--c:${p.color};width:12px;height:12px;display:inline-block;margin-right:10px"></i>${esc(p.name)}</h1>${p.desc?`<p>${esc(p.desc)}</p>`:''}</div><button class="btn" data-a="pe" data-id="${p.id}">Modifier le projet</button></div>
+  <div class="pcols">
+  <section class="gold"><h2>✅ Tâches</h2><div class="list">${T.map(taskRow).join('')||'<p class="vide">Aucune tâche dans ce projet.</p>'}</div><button class="pill" data-a="q" data-k="task" data-p="${p.id}">+ Tâche</button></section>
+  <section class="gold"><h2>📝 Notes</h2><div class="list">${N.map(n=>`<div class="gbox"><input data-nt="${n.id}" value="${esc(n.title)}" placeholder="Titre" aria-label="Titre de la note"><textarea data-n="${n.id}" placeholder="Écris ici…" aria-label="Contenu de la note">${esc(n.body)}</textarea><button class="lnk" data-a="nd" data-id="${n.id}" aria-label="Supprimer la note">Supprimer</button></div>`).join('')||'<p class="vide">Aucune note dans ce projet.</p>'}</div><button class="pill" data-a="pn-new" data-id="${p.id}">+ Note</button></section>
+  <section class="gold"><h2>🔎 Observations</h2><div class="gbox"><textarea class="obs" data-obs="${p.id}" placeholder="Écris tes observations, sans limite…" aria-label="Observations du projet">${esc(p.obs||'')}</textarea></div></section>
+  </div></div>`;
+}
 document.addEventListener('change',e=>{const id=e.target.dataset?.nproj;if(!id)return;flushNotes();save('notes',{...byId('notes',id),project:e.target.value});toast(e.target.value?'Note ajoutée au projet':'Note retirée du projet')});
-document.addEventListener('click',e=>{const b=e.target.closest('[data-a^=pn-]');if(!b)return;let id=b.dataset.id;
-  if(b.dataset.a==='pn-new'){const project=id;id=uid();save('notes',{id,title:'',body:'',pin:false,project,upd:Date.now()})}
-  go('notes');$(`textarea[data-n="${id}"]`)?.focus()});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a^=pn-]');if(!b)return;const id=b.dataset.id;
+  if(b.dataset.a==='pn-new'){const n=uid();save('notes',{id:n,title:'',body:'',pin:false,project:id,upd:Date.now()});openProj(id,`[data-nt="${n}"]`)}
+  else{const n=byId('notes',b.dataset.id);openProj(n.project,`textarea[data-n="${n.id}"]`)}});
 const taskRow=t=>{
   const pr=byId('projects',t.project),late=overdue(t);
   return`<div class="row ${t.done?'done':''}"><button class="ck" data-a="tt" data-id="${t.id}" aria-label="${t.done?'Marquer à faire':'Marquer terminée'} : ${esc(t.title)}">${ic('tick',14)}</button><button class="g" data-a="te" data-id="${t.id}"><div class="t">${esc(t.title)}</div><div class="m">${t.due?`<span class="tag ${late?'late':''}">${rel(t.due)}${t.start?' · '+t.start:''}</span>`:''}${t.prio===1?'<span class="tag warn">Priorité haute</span>':''}${pr?`<span class="tag"><i class="pdot" style="--c:${pr.color}"></i>${esc(pr.name)}</span>`:''}${t.note?`<span>${esc(t.note.slice(0,60))}${t.note.length>60?'…':''}</span>`:''}</div></button></div>`;
@@ -668,9 +696,9 @@ objectifs(){
   <div class="grid">${G.map(g=>{const p=Math.min(100,Math.round(g.cur/g.target*100)),dl=g.deadline?Math.ceil((D(g.deadline)-D(today()))/864e5):null;return`<section class="card s4 pc" style="--c:${g.color}"><div class="wh" style="margin:0"><h3>${esc(g.title)}</h3><button class="ib" style="width:32px;height:32px" data-a="ge" data-id="${g.id}" aria-label="Modifier ${esc(g.title)}">${ic('more')}</button></div><div style="display:flex;align-items:baseline;gap:8px"><b style="font-size:32px;font-weight:600;letter-spacing:-1px">${g.cur}</b><span class="mute">/ ${g.target} ${esc(g.unit||'')}</span><span class="tag ${p>=100?'ok':''}" style="margin-left:auto">${p} %</span></div><div class="bar2" style="--p:${p}%"><i></i></div><div class="row" style="padding:0;background:none;justify-content:space-between"><span class="mute" style="font-size:12px">${dl===null?'Sans échéance':dl<0?'Échéance dépassée':dl===0?'Échéance aujourd’hui':'Dans '+dl+' jour'+(dl>1?'s':'')}</span><span class="row" style="padding:0;background:none;gap:6px"><button class="btn sm" data-a="gs" data-id="${g.id}" data-d="-1" aria-label="Retirer ${g.step||1}">−${g.step||1}</button><button class="btn sm pri" data-a="gs" data-id="${g.id}" data-d="1" aria-label="Ajouter ${g.step||1}">+${g.step||1}</button></span></div></section>`}).join('')}</div>${G.length?'':emp('Aucun objectif pour l’instant. Par exemple : lire 12 livres, courir 200 km, économiser 1 000 €.',`<br><button class="btn pri" data-a="q" data-k="goal">Créer mon premier objectif</button>`)}</div>`;
 },
 projets(){
-  const P=L('projects');
+  const P=L('projects'),cur=ui.proj&&byId('projects',ui.proj);if(cur)return projView(cur);
   return`<div class="page"><div class="ph"><div><h1>Projets</h1><p>${P.filter(p=>p.status!=='done').length} en cours</p></div><button class="btn pri" data-a="q" data-k="project">${ic('plus')}Nouveau projet</button></div>
-  <div class="grid">${P.map(p=>{const r=projProg(p);return`<section class="card s4 pc" style="--c:${p.color}"><div class="wh" style="margin:0"><div style="display:flex;gap:10px;align-items:center;min-width:0"><span class="chip" style="--c:${p.color};flex:none">${ic('folder',18)}</span><h3 style="overflow-wrap:anywhere">${esc(p.name)}</h3></div><button class="ib" style="width:32px;height:32px" data-a="pe" data-id="${p.id}" aria-label="Modifier ${esc(p.name)}">${ic('more')}</button></div>${p.desc?`<p class="mute">${esc(p.desc)}</p>`:''}<div class="top2 gi" style="display:flex;justify-content:space-between;font-size:13px"><span class="tag ${p.status==='done'?'ok':''}">${p.status==='done'?'Terminé':'En cours'}</span><span class="mute">${r.d}/${r.n} tâches</span></div><div class="bar2" style="--p:${r.pct}%"><i></i></div>${projNotes(p.id)}<div class="row" style="padding:0;background:none"><button class="btn sm" data-a="pv" data-id="${p.id}">Voir les tâches</button><button class="btn sm" data-a="q" data-k="task" data-p="${p.id}">${ic('plus',14)}Tâche</button></div></section>`}).join('')}</div>${P.length?'':emp('Aucun projet. Regroupe tes tâches par projet pour suivre leur avancement.',`<br><button class="btn pri" data-a="q" data-k="project">Créer un projet</button>`)}</div>`;
+  <div class="grid">${P.map(p=>{const r=projProg(p);return`<section class="card s4 pc proj" data-a="po" data-id="${p.id}" style="--c:${p.color}"><div class="wh" style="margin:0"><div style="display:flex;gap:10px;align-items:center;min-width:0"><span class="chip" style="--c:${p.color};flex:none">${ic('folder',18)}</span><h3 style="overflow-wrap:anywhere"><button data-a="po" data-id="${p.id}" style="text-align:left;font-weight:inherit">${esc(p.name)}</button></h3></div><button class="ib" style="width:32px;height:32px" data-a="pe" data-id="${p.id}" aria-label="Modifier ${esc(p.name)}">${ic('more')}</button></div>${p.desc?`<p class="mute">${esc(p.desc)}</p>`:''}<div class="top2 gi" style="display:flex;justify-content:space-between;font-size:13px"><span class="tag ${p.status==='done'?'ok':''}">${p.status==='done'?'Terminé':'En cours'}</span><span class="mute">${r.d}/${r.n} tâches</span></div><div class="bar2" style="--p:${r.pct}%"><i></i></div>${projNotes(p.id)}<div class="row" style="padding:0;background:none;gap:8px;flex-wrap:wrap;margin-top:auto"><button class="btn sm" data-a="q" data-k="task" data-p="${p.id}">${ic('plus',14)}Tâche</button><button class="btn sm" data-a="pn-new" data-id="${p.id}">${ic('plus',14)}Note</button><button class="lnk" style="margin-left:auto" data-a="pv" data-id="${p.id}">Voir les tâches</button></div></section>`}).join('')}</div>${P.length?'':emp('Aucun projet. Regroupe tes tâches par projet pour suivre leur avancement.',`<br><button class="btn pri" data-a="q" data-k="project">Créer un projet</button>`)}</div>`;
 },
 finances(){
   const m=ui.fm,tx=monthTx(m).sort((a,b)=>b.date.localeCompare(a.date)),sp=spent(m),inc=income(m),bud=S().budget,cats={};
@@ -781,7 +809,7 @@ tx:(it={})=>({title:it.id?'Modifier la transaction':'Nouvelle transaction',val:{
   save:v=>save('tx',{...it,id:it.id||uid(),label:v.label,amount:v.amount,type:v.type,cat:v.type==='inc'?'Revenus':v.cat==='Revenus'?'Autre':v.cat,date:v.date}),remove:it.id&&(()=>del('tx',it.id))}),
 project:(it={})=>({title:it.id?'Modifier le projet':'Nouveau projet',val:{color:COLORS[0],status:'active',...it},fields:[{k:'name',l:'Nom',req:1},{k:'desc',l:'Description',t:'textarea'},{k:'status',l:'Statut',t:'select',o:[['active','En cours'],['done','Terminé']]},{k:'color',l:'Couleur',t:'color'}],
   save:v=>save('projects',{...it,id:it.id||uid(),name:v.name,desc:v.desc,status:v.status,color:v.color}),
-  remove:it.id&&(()=>{put('tasks',L('tasks').map(t=>t.project===it.id?{...t,project:''}:t));del('projects',it.id)})})
+  remove:it.id&&(()=>{put('tasks',L('tasks').map(t=>t.project===it.id?{...t,project:''}:t));put('notes',L('notes').map(n=>n.project===it.id?{...n,project:''}:n));del('projects',it.id)})})
 };
 const edit=(k,col,id)=>{const it=byId(col,id);if(it)openForm(FORMS[k](it))};
 function newNote(){const n={id:uid(),title:'',body:'',pin:false,upd:Date.now()};save('notes',n);ui.page='notes';render();$(`[data-nt="${n.id}"]`)?.focus()}
@@ -798,7 +826,7 @@ function searchItems(q){
   L('events').filter(e=>m(e.title,e.note)).slice(0,30).forEach(e=>R('Événements','calendar',e.title,rel(e.date),()=>{ui.month=e.date.slice(0,7);ui.sel=e.date;go('calendrier');edit('event','events',e.id)}));
   L('goals').filter(g=>m(g.title)).slice(0,30).forEach(g=>R('Objectifs','target',g.title,`${g.cur}/${g.target}`,()=>{go('objectifs');edit('goal','goals',g.id)}));
   L('habits').filter(h=>m(h.name)).slice(0,30).forEach(h=>R('Habitudes','repeat',h.name,'',()=>{go('habitudes');edit('habit','habits',h.id)}));
-  L('projects').filter(p=>m(p.name,p.desc)).slice(0,30).forEach(p=>R('Projets','folder',p.name,'',()=>{go('projets');edit('project','projects',p.id)}));
+  L('projects').filter(p=>m(p.name,p.desc,p.obs)).slice(0,30).forEach(p=>R('Projets','folder',p.name,'',()=>openProj(p.id)));
   L('tx').filter(x=>m(x.label,x.cat)).slice(0,30).forEach(x=>R('Finances','wallet',x.label,money(x.amount),()=>{ui.fm=x.date.slice(0,7);go('finances');edit('tx','tx',x.id)}));
   L('notes').filter(n=>m(n.title,n.body)).slice(0,30).forEach(n=>R('Notes','note',n.title||n.body.slice(0,40)||'Note sans titre','',()=>{go('notes');$(`textarea[data-n="${n.id}"]`)?.focus()}));
   FL.forEach((f,l)=>L(f.k).filter(x=>shown(l,x)&&m(x.name,x.desc)).slice(0,20).forEach(x=>R('Formations','book',x.name,f.un,()=>{const p=l===2?byId('matieres',x.parent):null;ui.fo=l===0?x.id:l===1?x.parent:p?.parent||'';ui.ma=l===1?x.id:l===2?x.parent:'';ui.arch=false;go('formations')})));
@@ -1221,12 +1249,14 @@ document.addEventListener('click',async e=>{
   case 'more':{const d=$('#dlg');d.innerHTML=`<div class="sheet"><div class="fh"><h3>Menu</h3><button type="button" class="ib" data-a="close" aria-label="Fermer">${ic('x')}</button></div><div class="list">${NAV.filter(n=>!MOBILE.includes(n[0])).map(([k,n,i])=>`<button class="row" data-a="mn" data-p="${k}">${ic(i,20)}<div class="g"><div class="t">${n}</div></div></button>`).join('')}</div></div>`;d.showModal();break}
   case 'mn':$('#dlg').close();go(b.dataset.p);break;
   case 'close':$('#dlg').close();break;
-  case 'q':{ui.pop=null;const k=b.dataset.k;if(k==='note')newNote();else openForm(FORMS[k]({},k==='task'&&b.dataset.p?{project:b.dataset.p}:k==='task'&&ui.page==='calendrier'?{due:ui.sel}:{}));break}
+  case 'q':{ui.pop=null;const k=b.dataset.k;if(k==='note')newNote();else openForm(FORMS[k]({},k==='task'&&b.dataset.p?{project:b.dataset.p}:k==='task'&&ui.page==='projets'&&ui.proj?{project:ui.proj}:k==='task'&&ui.page==='calendrier'?{due:ui.sel}:{}));break}
   case 'tt':{const t=byId('tasks',id);save('tasks',{...t,done:!t.done,doneAt:t.done?null:today()});render();break}
   case 'te':edit('task','tasks',id);break;
   case 'ee':edit('event','events',id);break;
   case 'ge':edit('goal','goals',id);break;
-  case 'pe':edit('project','projects',id);break;
+  case 'po':openProj(id);break;
+  case 'po-back':flushNotes();ui.proj='';render();break;
+  case 'pe':flushNotes();edit('project','projects',id);break;
   case 'he':edit('habit','habits',id);break;
   case 'xe':edit('tx','tx',id);break;
   case 'rm':if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Confirmer la suppression';return}fctx.remove();$('#dlg').close();render();toast('Supprimé');break;
@@ -1282,6 +1312,9 @@ $('#dlg').addEventListener('click',e=>{if(e.target===$('#dlg'))$('#dlg').close()
 $('#pal').addEventListener('click',e=>{if(e.target===$('#pal'))$('#pal').close()});
 addEventListener('resize',()=>growAll());
 document.fonts?.ready.then(()=>growAll());
+/* observations d’un projet : même enregistrement pendant la frappe */
+document.addEventListener('input',e=>{const id=e.target.dataset?.obs;if(!id||!ready)return;const val=e.target.value,key=id+'obs';clearTimeout(nT[key]?.t);
+  const run=()=>{delete nT[key];const p=byId('projects',id);if(p)save('projects',{...p,obs:val})};nT[key]={run,t:setTimeout(run,350)}});
 const flushNotes=()=>Object.values(nT).forEach(p=>{clearTimeout(p.t);p.run()});
 addEventListener('pagehide',flushNotes);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)flushNotes()});
