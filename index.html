@@ -436,7 +436,7 @@ const codec={seal:async v=>v,open:async v=>v};
 const dbGet=async k=>codec.open(await req(idb.transaction('kv').objectStore('kv').get(k)));
 const dbSet=async(k,value)=>{const v=await codec.seal(value);return new Promise((ok,ko)=>{const t=idb.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=ok;t.onabort=t.onerror=()=>ko(t.error)})};
 function put(k,v){
-  docs[k]={u:Date.now(),v};const d=docs[k];pending++;status();
+  docs[k]={u:Date.now(),v};const d=docs[k];pending++;status();if(!applying)later();
   queue=queue.then(async()=>{
     if(idb){await dbSet(k,d);chan?.postMessage(k)}else localStorage.setItem(LS,JSON.stringify({docs}));
     failed=false;
@@ -698,7 +698,7 @@ parametres(){
   return`<div class="page"><div class="ph"><div><h1>Paramètres</h1><p>Profil, budget et données</p></div></div>
   <div class="grid">${W('s6','Profil','','',`<label class="l" for="sn">Prénom</label><input class="in" id="sn" value="${esc(s.name)}" maxlength="30" placeholder="Pour te saluer" autocomplete="given-name">`)}
   ${W('s6','Budget','','',`<div class="fg"><div class="half"><label class="l" for="sb">Budget mensuel</label><input class="in" id="sb" type="number" min="0" step="10" value="${s.budget||''}" placeholder="0"></div><div class="half"><label class="l" for="sc">Devise</label><input class="in" id="sc" value="${esc(s.cur)}" maxlength="4"></div></div>`)}
-  ${W('s12','Données','Elles restent sur cet appareil, dans ce navigateur. Exporte une copie régulièrement.','',`<div class="row" style="padding:0;background:none;flex-wrap:wrap"><button class="btn" data-a="exp">Exporter une copie</button><label class="btn" for="imp">Importer une copie</label><input type="file" id="imp" accept=".json,application/json" hidden>${hasDemo()?'<button class="btn" data-a="undemo">Supprimer les exemples</button>':'<button class="btn" data-a="demo">Charger des exemples</button>'}<button class="btn" data-a="undo">Revenir avant le dernier import ou effacement</button><button class="btn danger" data-a="reset">Tout effacer</button></div>`)}</div></div>`;
+  ${W('s12','Données','Elles restent sur cet appareil, dans ce navigateur. Exporte une copie régulièrement.','',`<div class="row" style="padding:0;background:none;flex-wrap:wrap"><button class="btn" data-a="exp">Exporter une copie</button><label class="btn" for="imp">Importer une copie</label><input type="file" id="imp" accept=".json,application/json" hidden>${hasDemo()?'<button class="btn" data-a="undemo">Supprimer les exemples</button>':'<button class="btn" data-a="demo">Charger des exemples</button>'}<button class="btn pri" data-a="gsync">Synchroniser avec Google Drive</button><span class="mute" id="gmsg">${esc(syncMsg)}</span><button class="btn" data-a="undo">Revenir en arrière (import, effacement ou synchro)</button><button class="btn danger" data-a="reset">Tout effacer</button></div>`)}</div></div>`;
 }};
 
 function render(){
@@ -1063,6 +1063,91 @@ document.addEventListener('click',async e=>{
   pdfView(f);
 },true);
 
+/* ---------- synchronisation Google Drive (dossier privé de l'application) ---------- */
+const CID='742894668239-ioouff1t5bsdo81qvjutmfs2e4krvteo.apps.googleusercontent.com';
+const online=location.protocol==='https:';
+let token='',tokenEnd=0,gis=null,syncing=false,applying=false,syncTimer,syncMsg='';
+if(online){const t=document.createElement('script');t.src='https://accounts.google.com/gsi/client';t.onload=()=>{gis=google.accounts.oauth2.initTokenClient({client_id:CID,scope:'https://www.googleapis.com/auth/drive.appdata',callback:r=>{if(r.access_token){token=r.access_token;tokenEnd=Date.now()+(r.expires_in-60)*1000;sync(true)}else say('Connexion refusée')},error_callback:()=>say('Connexion annulée')})};document.head.appendChild(t)}
+const say=m=>{syncMsg=m;const e=$('#gmsg');if(e)e.textContent=m};
+async function api(path,opt={}){
+  const r=await fetch('https://www.googleapis.com/'+path,{...opt,headers:{Authorization:'Bearer '+token,...opt.headers}});
+  if(!r.ok){if(r.status===401)token='';throw new Error('Drive '+r.status)}return r;
+}
+const listDrive=async()=>{let all=[],p='';do{const j=await(await api('drive/v3/files?spaces=appDataFolder&pageSize=1000&fields=nextPageToken,files(id,name,version)'+(p?'&pageToken='+p:''))).json();all=all.concat(j.files);p=j.nextPageToken}while(p);return all};
+async function upload(name,text,id){
+  if(!id)id=(await(await api('drive/v3/files',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,parents:['appDataFolder']})})).json()).id;
+  await api(`upload/drive/v3/files/${id}?uploadType=media`,{method:'PATCH',headers:{'Content-Type':'text/plain'},body:text});
+}
+/* chiffrement : PBKDF2 puis AES-GCM */
+const b64=u=>{let t='';for(let i=0;i<u.length;i+=32768)t+=String.fromCharCode(...u.subarray(i,i+32768));return btoa(t)},unb64=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
+async function derive(pw,salt){const m=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);return{salt:b64(salt),key:await crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:310000,hash:'SHA-256'},m,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}}
+async function seal(text,k){if(!k)return text;const iv=crypto.getRandomValues(new Uint8Array(12));return JSON.stringify({enc:1,salt:k.salt,iv:b64(iv),data:b64(new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},k.key,new TextEncoder().encode(text))))})}
+async function unseal(text,k){if(!text.startsWith('{"enc":1'))return text;const x=JSON.parse(text);return new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(x.iv)},k.key,unb64(x.data)))}
+const askPw=fresh=>new Promise(ok=>{
+  const d=document.createElement('dialog');d.innerHTML=`<form class="sheet" method="dialog"><h3>${fresh?'Chiffrer la copie dans Drive ?':'Mot de passe de synchronisation'}</h3><p class="mute" style="margin:10px 0">${fresh?'Choisis un mot de passe (8 caractères au moins), ou laisse vide pour ne pas chiffrer. S’il est perdu, la copie dans Drive sera illisible.':'La copie dans Drive est chiffrée.'}</p><input class="in" type="password" minlength="8" aria-label="Mot de passe">${fresh?'<input class="in" type="password" aria-label="Confirmation" placeholder="Confirmer" style="margin-top:8px">':''}<div class="row" style="background:none;padding:12px 0 0;gap:8px"><button class="btn pri" value="ok">Continuer</button><button class="btn" value="no" formnovalidate>Annuler</button></div></form>`;
+  document.body.appendChild(d);d.onclose=()=>{const[a,b]=d.querySelectorAll('input');d.remove();if(d.returnValue!=='ok')return ok(null);if(b&&a.value!==b.value){toast('Les deux mots de passe diffèrent.');return ok(null)}ok(a.value)};d.showModal();
+});
+/* fusion à trois voies : ce qui a changé depuis la dernière synchro l'emporte */
+function merge(base,mine,theirs){
+  const out={},j=x=>JSON.stringify(x);
+  for(const k of[...COLS,'settings']){
+    const B=base[k]?.v,M=mine[k],T=theirs[k];if(!M&&!T)continue;
+    const newer=(T?.u||0)>(M?.u||0),pick=(b,m,t)=>j(m)===j(b)?t:j(t)===j(b)?m:m===undefined?t:t===undefined?m:newer?t:m;
+    let v;
+    if(k==='settings')v=!M?T.v:!T?M.v:pick(B,M.v,T.v);
+    else{const map=a=>new Map((a||[]).map(x=>[x.id,x])),b=map(B),m=map(M?.v),t=map(T?.v);v=[...new Set([...m.keys(),...t.keys()])].map(id=>pick(b.get(id),m.get(id),t.get(id))).filter(Boolean)}
+    out[k]={u:Math.max(M?.u||0,T?.u||0),v};
+  }
+  return out;
+}
+async function sync(manual){
+  if(syncing||!ready||!idb||!token||Date.now()>tokenEnd)return;syncing=true;say('Synchronisation…');
+  try{
+    flushNotes();const list=await listDrive(),main=list.find(f=>f.name==='orbite-sync.json');
+    let key=await dbGet('cle'),remote={},raw='';
+    if(main){
+      raw=await(await api(`drive/v3/files/${main.id}?alt=media`)).text();
+      if(raw.startsWith('{"enc":1')){const salt=JSON.parse(raw).salt;
+        if(!key||key.salt!==salt){if(!manual)throw new Error('mot de passe requis');const pw=await askPw(false);if(!pw)throw new Error('annulé');key=await derive(pw,unb64(salt))}
+      }else key=null;
+      try{remote=JSON.parse(await unseal(raw,key)).docs}catch(e){throw new Error(raw.startsWith('{"enc":1')?'mot de passe incorrect':'copie Drive illisible')}
+      for(const k in remote)remote[k]={u:num(remote[k].u),v:clean(k,remote[k].v)};
+    }else{
+      if(!manual)return;const pw=await askPw(true);if(pw===null)throw new Error('annulé');key=pw?await derive(pw,crypto.getRandomValues(new Uint8Array(16))):null;
+    }
+    await dbSet('cle',key||null);
+    const saved=await dbGet('base'),base=saved&&main&&saved.id===main.id?saved.docs:{};
+    const before=JSON.parse(JSON.stringify(docs)),merged=merge(base,before,remote);
+    /* fichiers joints */
+    const ids=d=>new Set((d.contenus?.v||[]).flatMap(c=>(c.files||[]).map(f=>f.id))),want=ids(merged),byName=new Map(list.map(f=>[f.name,f.id]));
+    for(const id of want){const local=await dbGet('file:'+id),far=byName.get('f-'+id);
+      if(local&&!far)await upload('f-'+id,await seal(local,key));
+      if(!local&&far){const d=await unseal(await(await api(`drive/v3/files/${far}?alt=media`)).text(),key);if(d.startsWith('data:'))await dbSet('file:'+id,d)}}
+    const same=main&&[...COLS,'settings'].every(k=>JSON.stringify(merged[k]?.v)===JSON.stringify(remote[k]?.v));
+    if(!same){
+      if(main&&(await listDrive()).find(f=>f.id===main.id)?.version!==main.version){setTimeout(()=>sync(),2000);return}
+      await upload('orbite-sync.json',await seal(JSON.stringify({docs:merged}),key),main?.id);
+    }
+    for(const id of ids(base))if(!want.has(id)&&byName.get('f-'+id))await api('drive/v3/files/'+byName.get('f-'+id),{method:'DELETE'});
+    /* applique sur cet appareil, sans perdre ce qui a été saisi pendant l'envoi */
+    flushNotes();const next=merge(before,docs,merged),changed=[...COLS,'settings'].filter(k=>next[k]&&JSON.stringify(next[k].v)!==JSON.stringify(docs[k]?.v));
+    if(changed.length){await snapshot();applying=true;for(const k of changed)put(k,next[k].v);applying=false}
+    const id=main?.id||(await listDrive()).find(f=>f.name==='orbite-sync.json').id;
+    await dbSet('base',{id,docs:merged});
+    say('Synchronisé à '+new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}));
+    if(changed.length&&!$('#dlg').open&&!/TEXTAREA|INPUT/.test(document.activeElement?.tagName)&&!document.activeElement?.isContentEditable)render();
+  }catch(e){say('Non synchronisé : '+e.message);if(manual)toast(syncMsg)}
+  finally{syncing=false;applying=false}
+}
+const later=()=>{clearTimeout(syncTimer);syncTimer=setTimeout(()=>sync(),5000)};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
+addEventListener('online',()=>sync());
+document.addEventListener('click',e=>{
+  if(!e.target.closest('[data-a=gsync]'))return;
+  if(!online)return toast('La synchronisation fonctionne sur la version en ligne.');
+  if(token&&Date.now()<tokenEnd)sync(true);else if(gis)gis.requestAccessToken();else toast('Google n’est pas joignable. Vérifie ta connexion et recharge.');
+});
+
 /* ---------- actions ---------- */
 function loadDemo(){
   const t=today(),d=n=>add(t,n),P=[['Mémoire de fin d’études','Rédaction et relectures','#8B5CF6'],['Refonte du site perso','Nouvelle version en ligne','#38BDF8'],['Voyage au Japon','Préparer l’itinéraire','#34D399']].map(([name,desc,color])=>({id:uid(),name,desc,color,status:'active',demo:1}));
@@ -1165,7 +1250,7 @@ document.addEventListener('click',async e=>{
   case 'undemo':unDemo();render();toast('Exemples supprimés');break;
   case 'imp':await applyImport(b.dataset.m);break;
   case 'undo':await undo();break;
-  case 'reset':if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Confirmer : tout effacer';return}try{await snapshot()}catch(err){toast('Point de restauration impossible : rien n’a été effacé.');return}COLS.forEach(k=>put(k,[]));render();toast('Données effacées');break;
+  case 'reset':if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Confirmer : tout effacer';return}try{await snapshot()}catch(err){toast('Point de restauration impossible : rien n’a été effacé.');return}COLS.forEach(k=>put(k,[]));if(idb)dbSet('base',null);render();toast('Données effacées');break;
   case 'exp':{
     flushNotes();const files={};if(idb)for(const c of L('contenus'))for(const f of c.files||[])files[f.id]=await dbGet('file:'+f.id);
     const data=JSON.stringify({app:'orbite',docs,files},null,1);
