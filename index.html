@@ -30,7 +30,7 @@ body{background:radial-gradient(900px 480px at 85% -8%,#8B5CF622,transparent 65%
 .gold>.btn{align-self:flex-start}
 .gold .vide{color:var(--tx2);padding:4px 0}
 @media (max-width:900px){.pcols{grid-template-columns:1fr}.gold .gbox textarea.obs{min-height:180px}}
-.noteb{display:inline;margin-left:5px;padding:0 6px;font-size:9.5px;font-weight:600;line-height:1.5;color:inherit;background:#ffffff1f;border:1px solid #ffffff40;border-radius:99px;cursor:pointer}
+.noteb{float:right;order:9;white-space:nowrap;margin-left:auto;margin-right:0;padding:0 6px;font-size:9.5px;font-weight:600;line-height:1.5;color:inherit;background:#ffffff1f;border:1px solid #ffffff40;border-radius:99px;cursor:pointer}
 #nbul{position:fixed;z-index:60;max-width:min(260px,calc(100vw - 16px));padding:10px 12px;font-size:13px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--card);color:var(--tx);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px #000a}
 .exc{outline:1px dashed var(--warn);outline-offset:-1px}
 .cx{opacity:.5;text-decoration:line-through}
@@ -283,7 +283,7 @@ button.wgh:hover{color:var(--tx)}
   .app{display:block}.side{display:none}
   .main{padding:10px 14px 96px}
   .top{padding-top:4px}.srch span,.srch kbd{display:none}.srch{flex:none;width:44px;padding:0;justify-content:center}.sp{display:block}
-  #newbtn .lb2{display:none}#newbtn{padding:0;width:40px}
+  #gbtn{padding:0 10px;gap:6px}#newbtn .lb2{display:none}#newbtn{padding:0;width:40px}
   .grid>*{grid-column:span 12!important}
   .prod{grid-template-columns:1fr}
   .bars{height:140px}
@@ -300,6 +300,8 @@ button.wgh:hover{color:var(--tx)}
   .bottom button[aria-current="page"]{color:var(--tx)}.bottom button[aria-current="page"] svg{color:var(--ac)}
   .toast{bottom:84px}
 }
+@media (max-width:760px){.bk b{display:flex;flex-direction:column}.bk .noteb{order:2;align-self:flex-end;float:none;margin:3px 0 0;font-size:8.5px;padding:0 4px}.chip2 .noteb{font-size:8.5px;padding:0 4px;margin-left:3px}}
+#gbtn{position:relative}#gbtn[data-s=ok]::after,#gbtn[data-s=off]::after{content:"";position:absolute;top:6px;right:6px;width:8px;height:8px;border-radius:50%;background:var(--ok)}#gbtn[data-s=off]::after{background:var(--warn)}
 </style>
 <div class="app">
 <aside class="side" id="side">
@@ -314,6 +316,7 @@ button.wgh:hover{color:var(--tx)}
   <header class="top">
     <button class="srch" data-a="srch" aria-label="Rechercher"><span id="si"></span><span>Rechercher ou taper une commande</span><kbd id="kb">Ctrl K</kbd></button>
     <span class="sp"></span>
+    <button class="btn" id="gbtn" data-a="gsync" aria-label="Synchroniser avec Google Drive"><span id="gi"></span><span>Drive</span></button>
     <button class="btn light" id="newbtn" data-a="add" aria-label="Ajouter"><span id="pi"></span><span class="lb2">Nouveau</span></button>
     <button class="ib" data-a="notif" id="bell" aria-label="Notifications"></button>
     <button class="av" data-a="nav" data-p="parametres" id="avatar" aria-label="Profil et paramètres">O</button>
@@ -443,6 +446,7 @@ panel:'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/>',
 tick:'<path d="M20 6 9 17l-5-5"/>',
 more:'<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>',
 pin:'<path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>',
+cloud:'<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>',
 flame:'<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.3 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>'
 };
 const ic=(n,s=18)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n]}</svg>`;
@@ -628,10 +632,10 @@ function gridView(){
   const days=ui.cv==='jour'?[ui.sel]:Array.from({length:7},(_,i)=>add(monday(ui.sel),i)),n=days.length;
   const items=calItems(days[0],days[n-1]),now=new Date(),nowM=now.getHours()*60+now.getMinutes();
   const head=days.map(d=>`<${n>1?'button':'div'} class="wgh ${d===today()?'t':''}" ${n>1?`data-a="cdj" data-d="${d}"`:''}><span>${fd(d,{weekday:'short'}).replace('.','')}</span><b>${D(d).getDate()}</b></${n>1?'button':'div'}>`).join('');
-  const free=days.map(d=>`<div class="gfree" data-free="${d}">${items.filter(i=>i.date===d&&!i.start).map(i=>`<div class="chip2 ${i.cls||''} ${i.done?'done':''}" ${bkAttr(i)} style="--c:${i.color}">${i.k==='task'?`<span class="bkc" data-a="tt" data-id="${i.id}" role="checkbox" aria-checked="${i.done}" aria-label="Terminer">${ic('tick',9)}</span>`:''}${i.mark||''}${esc(i.title)}${i.obs||''}</div>`).join('')}</div>`).join('');
+  const free=days.map(d=>`<div class="gfree" data-free="${d}">${items.filter(i=>i.date===d&&!i.start).map(i=>`<div class="chip2 ${i.cls||''} ${i.done?'done':''}" ${bkAttr(i)} style="--c:${i.color}">${i.k==='task'?`<span class="bkc" data-a="tt" data-id="${i.id}" role="checkbox" aria-checked="${i.done}" aria-label="Terminer">${ic('tick',9)}</span>`:''}${i.obs||''}${i.mark||''}${esc(i.title)}</div>`).join('')}</div>`).join('');
   const cols=days.map(d=>{
     const timed=items.filter(i=>i.date===d&&i.start).map(i=>({i,a:mm(i.start),b:mm(i.start)+Math.max(calDur(i),25)})).sort((x,y)=>x.a-y.a);
-    return`<div class="gc ${d===today()?'t':''}" data-col="${d}" data-a="cell" data-d="${d}" aria-label="${fd(d,{weekday:'long',day:'numeric',month:'long'})}">${Array.from({length:24},()=>'<div class="hl"></div>').join('')}${d===today()?`<div class="nowl" style="top:${nowM*PXm}px"></div>`:''}${lanes(timed).map(({i,a,l,n:nn})=>{const dur=calDur(i),h=Math.max(20,dur*PXm-2);return`<div class="bk ${i.cls||''} ${i.done?'done':''}" ${bkAttr(i)} style="--c:${i.color};top:${a*PXm}px;${i.obs?'min-':''}height:${h}px;left:calc(${l/nn*100}% + 1px);width:calc(${100/nn}% - 3px)"><b>${i.k==='task'?`<span class="bkc ${i.done?'on':''}" data-a="tt" data-id="${i.id}" role="checkbox" aria-checked="${i.done}" aria-label="Terminer">${ic('tick',9)}</span>`:''}${i.mark||''}${esc(i.title)}${i.obs||''}</b>${h>=34?`<span class="bt">${i.start}${i.end&&i.end>i.start?'–'+i.end:''}</span>`:''}</div>`}).join('')}</div>`}).join('');
+    return`<div class="gc ${d===today()?'t':''}" data-col="${d}" data-a="cell" data-d="${d}" aria-label="${fd(d,{weekday:'long',day:'numeric',month:'long'})}">${Array.from({length:24},()=>'<div class="hl"></div>').join('')}${d===today()?`<div class="nowl" style="top:${nowM*PXm}px"></div>`:''}${lanes(timed).map(({i,a,l,n:nn})=>{const dur=calDur(i),h=Math.max(20,dur*PXm-2);return`<div class="bk ${i.cls||''} ${i.done?'done':''}" ${bkAttr(i)} style="--c:${i.color};top:${a*PXm}px;${i.obs?'min-':''}height:${h}px;left:calc(${l/nn*100}% + 1px);width:calc(${100/nn}% - 3px)"><b>${i.k==='task'?`<span class="bkc ${i.done?'on':''}" data-a="tt" data-id="${i.id}" role="checkbox" aria-checked="${i.done}" aria-label="Terminer">${ic('tick',9)}</span>`:''}${i.obs||''}${i.mark||''}${esc(i.title)}</b>${h>=34?`<span class="bt">${i.start}${i.end&&i.end>i.start?'–'+i.end:''}</span>`:''}</div>`}).join('')}</div>`}).join('');
   return`<section class="card wg" style="--n:${n};--hh:${HH}px;padding:0"><div class="wgh corner"></div>${head}<div class="gtm sub">${n>1?'':''}Journée</div>${free}<div class="gtm">${Array.from({length:24},(_,h)=>`<div class="hl"><span>${pad(h)}:00</span></div>`).join('')}</div>${cols}</section><p class="mute" style="margin:10px 4px 0;font-size:12px">Touche une case pour ajouter. Fais glisser un bloc pour le déplacer.</p>`;
 }
 function monthView(){
@@ -641,7 +645,7 @@ function monthView(){
     cells+=`<button class="cd ${d.slice(0,7)!==m?'o':''} ${d===today()?'t':''} ${d===ui.sel?'s':''}" data-a="cd" data-d="${d}" aria-label="${fd(d,{weekday:'long',day:'numeric',month:'long'})} : ${ev.length} événement(s), ${tk.length} tâche(s)"><span class="n">${D(d).getDate()}</span>${ev.slice(0,2).map(e=>`<span class="ev ${evCls(e)}" style="--c:${e.color}">${e.start?e.start+' ':''}${evMark(e)}${esc(e.title)}</span>`).join('')}${ev.length>2||tk.length?`<span class="more">${tk.length?tk.length+' tâche'+(tk.length>1?'s':'')+(ev.length>2?' · ':''):''}${ev.length>2?'+'+(ev.length-2):''}</span>`:''}<span class="dots">${ev.map(e=>`<i style="--c:${e.color}"></i>`).join('')}${tk.map(()=>`<i style="--c:#9299A8"></i>`).join('')}</span></button>`}
   const dayE=E.filter(e=>e.date===ui.sel).sort((a,b)=>(a.start||'').localeCompare(b.start||'')),dayT=L('tasks').filter(t=>t.due===ui.sel).sort(sortT);
   return`<div class="grid"><section class="card s8"><div class="cal">${['lun','mar','mer','jeu','ven','sam','dim'].map(j=>`<div class="dn">${j}</div>`).join('')}${cells}</div></section>
-  ${W('s4',fd(ui.sel,{weekday:'long',day:'numeric',month:'long'}),`${dayE.length} événement(s), ${dayT.length} tâche(s)`,`<button class="lnk" data-a="cdj" data-d="${ui.sel}">Ouvrir le jour</button>`,`<div class="list">${dayE.map(e=>`<button class="row ${evCls(e)}" data-a="ee" data-id="${e.id}"><i class="pdot" style="--c:${e.color};width:10px;height:10px"></i><div class="g"><div class="t">${evMark(e)}${esc(e.title)}${evObs(e)}</div><div class="m">${e.start?e.start+(e.end?' – '+e.end:''):'Toute la journée'}${e.cancel?' · Annulé':''}</div></div></button>`).join('')}${dayT.map(taskRow).join('')}</div>${dayE.length+dayT.length?'':emp('Rien de prévu ce jour-là.')}<div class="row" style="padding:12px 0 0;background:none"><button class="btn sm" data-a="q" data-k="event">${ic('plus',14)}Événement</button><button class="btn sm" data-a="q" data-k="task">${ic('plus',14)}Tâche</button></div>`)}</div>`;
+  ${W('s4',fd(ui.sel,{weekday:'long',day:'numeric',month:'long'}),`${dayE.length} événement(s), ${dayT.length} tâche(s)`,`<button class="lnk" data-a="cdj" data-d="${ui.sel}">Ouvrir le jour</button>`,`<div class="list">${dayE.map(e=>`<button class="row ${evCls(e)}" data-a="ee" data-id="${e.id}"><i class="pdot" style="--c:${e.color};width:10px;height:10px"></i><div class="g"><div class="t">${evObs(e)}${evMark(e)}${esc(e.title)}</div><div class="m">${e.start?e.start+(e.end?' – '+e.end:''):'Toute la journée'}${e.cancel?' · Annulé':''}</div></div></button>`).join('')}${dayT.map(taskRow).join('')}</div>${dayE.length+dayT.length?'':emp('Rien de prévu ce jour-là.')}<div class="row" style="padding:12px 0 0;background:none"><button class="btn sm" data-a="q" data-k="event">${ic('plus',14)}Événement</button><button class="btn sm" data-a="q" data-k="task">${ic('plus',14)}Tâche</button></div>`)}</div>`;
 }
 function yearView(){
   const y=ui.sel.slice(0,4),cnt={};
@@ -696,6 +700,7 @@ function evForm(it={},pre={}){
       if(!occ)list=list.filter(x=>x.serie!==e.id||(r&&occurs(e,x.orig)));
       evCommit(list,n>list.length?`Enregistré. ${n-list.length} exception(s) hors de la nouvelle règle retirée(s).`:'Enregistré');
     },
+    copy:!fresh&&!series?()=>evCopy(it):null,
     remove:saved&&(()=>evCommit(L('events').filter(x=>x.id!==it.id&&x.serie!==it.id),occ?'Occurrence habituelle rétablie':'Supprimé')),
     rmLabel:occ?'Rétablir l’habituel':series?'Supprimer la série':'Supprimer'};
 }
@@ -740,6 +745,23 @@ document.addEventListener('click',e=>{const t=e.target.closest('.noteb');
   if(!e.target.closest('#nbul'))$('#nbul')?.remove()},true);
 document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#nbul')?.remove();if((e.key==='Enter'||e.key===' ')&&e.target.classList?.contains('noteb')){e.preventDefault();e.target.click()}});
 addEventListener('scroll',()=>$('#nbul')?.remove(),true);
+/* année tapée à la main */
+document.addEventListener('change',e=>{if(e.target.id!=='cyear')return;const y=Math.round(+e.target.value);if(!(y>=1900&&y<=2200))return render();
+  const[,m,d]=ui.sel.split('-');ui.sel=y+'-'+m+'-'+pad(Math.min(+d,new Date(y,+m,0).getDate()));render()});
+/* copier un événement vers une ou plusieurs dates */
+document.addEventListener('click',e=>{if(e.target.closest('[data-a=fcopy]'))fctx?.copy?.()});
+function evCopy(it){
+  $('#dlg').close();const dates=[],dlg=document.createElement('dialog');let cur=add(it.date,7);
+  const draw=()=>{dlg.innerHTML=`<div class="sheet"><div class="fh"><h3>Copier « ${esc(it.title)} »</h3><button type="button" class="ib" data-x aria-label="Fermer">${ic('x')}</button></div><p class="mute" style="margin:8px 0 12px">Ajoute une ou plusieurs dates. Chaque copie est un événement indépendant.</p><div style="display:flex;gap:8px"><input class="in" type="date" id="cd" value="${cur}" aria-label="Date de la copie"><button type="button" class="btn" id="ca" style="white-space:nowrap">+ Ajouter</button></div><div class="list" style="margin:12px 0">${dates.map(d=>`<div class="row"><span class="g t">${fd(d,{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</span><button type="button" class="ib" data-rm="${d}" aria-label="Retirer cette date">${ic('x',14)}</button></div>`).join('')}</div><div class="fa"><button type="button" class="btn" data-x>Annuler</button><button type="button" class="btn pri" id="cgo" ${dates.length?'':'disabled'}>Copier${dates.length>1?' ('+dates.length+')':''}</button></div></div>`};
+  dlg.onclick=e=>{const t=e.target;
+    if(t.closest('[data-x]'))return dlg.close();
+    if(t.closest('[data-rm]')){dates.splice(dates.indexOf(t.closest('[data-rm]').dataset.rm),1);return draw()}
+    if(t.closest('#ca')){const v=$('#cd').value;if(!isDate(v))return toast('Choisis une date.');if(dates.includes(v))return toast('Date déjà ajoutée.');dates.push(v);dates.sort();cur=add(v,1);return draw()}
+    if(t.closest('#cgo')&&dates.length){
+      const copies=dates.map(d=>({id:uid(),title:it.title,date:d,start:it.start||'',end:it.end||'',color:it.color,note:it.note||'',obs:it.obs||'',rep:'',until:'',days:[],every:1,exc:false,cancel:false}));
+      evCommit([...L('events'),...copies],copies.length+' copie'+(copies.length>1?'s créées':' créée'));dlg.close();render()}};
+  dlg.onclose=()=>dlg.remove();draw();document.body.appendChild(dlg);dlg.showModal();
+}
 /* ---------- pages ---------- */
 const PAGES={
 accueil(){
@@ -787,7 +809,7 @@ taches(){
 calendrier(){
   const cv=ui.cv,sel=ui.sel,m=sel.slice(0,7);
   const title={jour:fd(sel,{weekday:'long',day:'numeric',month:'long',year:'numeric'}),semaine:(()=>{const a=monday(sel),z=add(a,6);return fd(a,{day:'numeric',month:a.slice(0,7)===z.slice(0,7)?undefined:'short'})+' – '+fd(z,{day:'numeric',month:'long',year:'numeric'})})(),mois:fd(m+'-01',{month:'long',year:'numeric'}),annee:sel.slice(0,4)}[cv];
-  return`<div class="page"><div class="ph"><div><h1 style="text-transform:capitalize">${title}</h1><p>Événements, et tâches placées dans le temps</p></div><div class="row" style="padding:0;background:none;flex-wrap:wrap"><button class="ib" data-a="cm" data-n="-1" aria-label="Précédent">${ic('left')}</button><button class="btn" data-a="cm" data-n="0">Aujourd’hui</button><button class="ib" data-a="cm" data-n="1" aria-label="Suivant">${ic('right')}</button><button class="btn pri" data-a="q" data-k="event">${ic('plus')}Événement</button><button class="btn" data-a="ev-obs">${showObs()?'Masquer':'Afficher'} les observations</button></div></div>
+  return`<div class="page"><div class="ph"><div><h1 style="text-transform:capitalize">${title}</h1><p>Événements, et tâches placées dans le temps</p></div><div class="row" style="padding:0;background:none;flex-wrap:wrap"><input class="in" type="number" id="cyear" min="1900" max="2200" value="${sel.slice(0,4)}" aria-label="Aller à l’année" style="width:86px"><button class="ib" data-a="cm" data-n="-1" aria-label="Précédent">${ic('left')}</button><button class="btn" data-a="cm" data-n="0">Aujourd’hui</button><button class="ib" data-a="cm" data-n="1" aria-label="Suivant">${ic('right')}</button><button class="btn pri" data-a="q" data-k="event">${ic('plus')}Événement</button><button class="btn" data-a="ev-obs">${showObs()?'Masquer':'Afficher'} les observations</button></div></div>
   <div class="seg" style="margin-bottom:14px;width:max-content;max-width:100%">${[['jour','Jour'],['semaine','Semaine'],['mois','Mois'],['annee','Année']].map(([k,n])=>`<button data-a="cv" data-k="${k}" aria-pressed="${cv===k}">${n}</button>`).join('')}</div>
   ${cv==='mois'?monthView():cv==='annee'?yearView():gridView()}</div>`;
 },
@@ -838,7 +860,7 @@ function render(){
   const late=L('tasks').filter(overdue).length;
   $('#nav').innerHTML=`<div class="sec">Principal</div>`+NAV.slice(0,9).map(([k,n,i])=>`<button class="nv" data-a="nav" data-p="${k}" ${ui.page===k?'aria-current="page"':''} title="${n}">${ic(i,20)}<span class="lb">${n}</span>${k==='taches'&&late?`<span class="cnt">${late}</span>`:''}</button>`).join('')+`<div class="sec">Réglages</div><button class="nv" data-a="nav" data-p="parametres" ${ui.page==='parametres'?'aria-current="page"':''} title="Paramètres">${ic('sliders',20)}<span class="lb">Paramètres</span></button>`;
   $('#bottom').innerHTML=MOBILE.map(k=>{const n=NAV.find(x=>x[0]===k);return`<button data-a="nav" data-p="${k}" ${ui.page===k?'aria-current="page"':''}>${ic(n[2],22)}<span>${n[1]}</span></button>`}).join('')+`<button data-a="more" ${MOBILE.includes(ui.page)?'':'aria-current="page"'}>${ic('more',22)}<span>Plus</span></button>`;
-  $('#colic').innerHTML=ic('panel',20);$('#si').innerHTML=ic('search',18);$('#pi').innerHTML=ic('plus',18);
+  $('#colic').innerHTML=ic('panel',20);$('#si').innerHTML=ic('search',18);$('#pi').innerHTML=ic('plus',18);$('#gi').innerHTML=ic('cloud',18);gbar();
   $('#bell').innerHTML=ic('bell',18)+(notifs().length?'<span class="dot"></span>':'');
   $('#avatar').textContent=(S().name||'O').trim().charAt(0).toUpperCase();
   $('#kb').textContent=/Mac|iPhone|iPad/.test(navigator.platform)?'⌘ K':'Ctrl K';
@@ -877,7 +899,7 @@ function fieldHtml(f,v){
 }
 function openForm(o){
   fctx=o;const d=$('#dlg');
-  d.innerHTML=`<form class="sheet" id="frm" novalidate><div class="fh"><h3>${esc(o.title)}</h3><button type="button" class="ib" data-a="close" aria-label="Fermer">${ic('x')}</button></div><div class="fg">${o.fields.map(f=>fieldHtml(f,o.val?.[f.k])).join('')}</div><div class="fa">${o.remove?'<button type="button" class="btn danger" data-a="rm">'+(o.rmLabel||'Supprimer')+'</button>':'<span></span>'}<button class="btn pri">Enregistrer</button></div></form>`;
+  d.innerHTML=`<form class="sheet" id="frm" novalidate><div class="fh"><h3>${esc(o.title)}</h3><button type="button" class="ib" data-a="close" aria-label="Fermer">${ic('x')}</button></div><div class="fg">${o.fields.map(f=>fieldHtml(f,o.val?.[f.k])).join('')}</div><div class="fa">${o.copy?'<button type="button" class="btn" data-a="fcopy">Copier…</button>':''}${o.remove?'<button type="button" class="btn danger" data-a="rm">'+(o.rmLabel||'Supprimer')+'</button>':'<span></span>'}<button class="btn pri">Enregistrer</button></div></form>`;
   d.showModal();growAll(d);
   const vis=()=>{const v={rep:$('#f_rep')?.value||''};for(const x of o.fields)if(x.show)d.querySelector(`[data-f="${x.k}"]`).hidden=!x.show(v)};$('#f_rep')?.addEventListener('change',vis);vis();if(!matchMedia('(pointer:coarse)').matches)$('#f_'+o.fields[0]?.k)?.focus();
 }
@@ -1202,12 +1224,13 @@ const CID='742894668239-ioouff1t5bsdo81qvjutmfs2e4krvteo.apps.googleusercontent.
 const online=location.protocol==='https:';
 let token='',tokenEnd=0,gis=null,syncing=false,applying=false,syncTimer,syncMsg='';
 if(online){const t=document.createElement('script');t.src='https://accounts.google.com/gsi/client';t.onload=()=>{gis=google.accounts.oauth2.initTokenClient({client_id:CID,scope:'https://www.googleapis.com/auth/drive.appdata',callback:r=>{if(r.access_token){token=r.access_token;tokenEnd=Date.now()+(r.expires_in-60)*1000;keep('orbite-token',JSON.stringify({token,tokenEnd}));keep('orbite-drive','1');gbar();sync(true)}else say('Connexion refusée')},error_callback:()=>say('Connexion annulée')})};document.head.appendChild(t)}
-const say=m=>{syncMsg=m;const e=$('#gmsg');if(e)e.textContent=m};
+const say=m=>{syncMsg=m;const e=$('#gmsg');if(e)e.textContent=m;gbar()};
 /* la connexion (valable 1 h) reste sur l’appareil après un rechargement */
 const keep=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},kept=k=>{try{return localStorage.getItem(k)}catch(e){return''}};
 try{const t=JSON.parse(kept('orbite-token'));if(t.tokenEnd>Date.now()){token=t.token;tokenEnd=t.tokenEnd}}catch(e){}
 const connected=()=>!!token&&Date.now()<tokenEnd;
-function gbar(){let b=$('#gbar');const need=online&&kept('orbite-drive')&&!connected();
+function gbar(){const gb=$('#gbtn');if(gb){gb.dataset.s=!online||!kept('orbite-drive')?'':connected()?'ok':'off';gb.title=syncMsg||(connected()?'Drive connecté':'Synchroniser avec Google Drive')}
+  let b=$('#gbar');const need=online&&kept('orbite-drive')&&!connected();
   if(!need)return b?.remove();if(b)return;b=document.createElement('button');b.id='gbar';b.className='btn pri';b.dataset.a='gsync';b.textContent='Drive déconnecté · Reconnecter';document.body.appendChild(b)}
 async function api(path,opt={}){
   const r=await fetch('https://www.googleapis.com/'+path,{...opt,headers:{Authorization:'Bearer '+token,...opt.headers}});
