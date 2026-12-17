@@ -30,7 +30,8 @@ body{background:radial-gradient(900px 480px at 85% -8%,#8B5CF622,transparent 65%
 .gold>.btn{align-self:flex-start}
 .gold .vide{color:var(--tx2);padding:4px 0}
 @media (max-width:900px){.pcols{grid-template-columns:1fr}.gold .gbox textarea.obs{min-height:180px}}
-.obsv{display:block;font-size:10px;font-weight:400;opacity:.75;white-space:pre-wrap;overflow-wrap:anywhere}
+.noteb{display:inline;margin-left:5px;padding:0 6px;font-size:9.5px;font-weight:600;line-height:1.5;color:inherit;background:#ffffff1f;border:1px solid #ffffff40;border-radius:99px;cursor:pointer}
+#nbul{position:fixed;z-index:60;max-width:min(260px,calc(100vw - 16px));padding:10px 12px;font-size:13px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--card);color:var(--tx);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px #000a}
 .exc{outline:1px dashed var(--warn);outline-offset:-1px}
 .cx{opacity:.5;text-decoration:line-through}
 /* jours non concernés par l’habitude */
@@ -630,7 +631,7 @@ function gridView(){
   const free=days.map(d=>`<div class="gfree" data-free="${d}">${items.filter(i=>i.date===d&&!i.start).map(i=>`<div class="chip2 ${i.cls||''} ${i.done?'done':''}" ${bkAttr(i)} style="--c:${i.color}">${i.k==='task'?`<span class="bkc" data-a="tt" data-id="${i.id}" role="checkbox" aria-checked="${i.done}" aria-label="Terminer">${ic('tick',9)}</span>`:''}${i.mark||''}${esc(i.title)}${i.obs||''}</div>`).join('')}</div>`).join('');
   const cols=days.map(d=>{
     const timed=items.filter(i=>i.date===d&&i.start).map(i=>({i,a:mm(i.start),b:mm(i.start)+Math.max(calDur(i),25)})).sort((x,y)=>x.a-y.a);
-    return`<div class="gc ${d===today()?'t':''}" data-col="${d}" data-a="cell" data-d="${d}" aria-label="${fd(d,{weekday:'long',day:'numeric',month:'long'})}">${Array.from({length:24},()=>'<div class="hl"></div>').join('')}${d===today()?`<div class="nowl" style="top:${nowM*PXm}px"></div>`:''}${lanes(timed).map(({i,a,l,n:nn})=>{const dur=calDur(i),h=Math.max(20,dur*PXm-2);return`<div class="bk ${i.cls||''} ${i.done?'done':''}" ${bkAttr(i)} style="--c:${i.color};top:${a*PXm}px;${i.obs?'min-':''}height:${h}px;left:calc(${l/nn*100}% + 1px);width:calc(${100/nn}% - 3px)"><b>${i.k==='task'?`<span class="bkc ${i.done?'on':''}" data-a="tt" data-id="${i.id}" role="checkbox" aria-checked="${i.done}" aria-label="Terminer">${ic('tick',9)}</span>`:''}${i.mark||''}${esc(i.title)}</b>${i.obs||''}${h>=34?`<span class="bt">${i.start}${i.end&&i.end>i.start?'–'+i.end:''}</span>`:''}</div>`}).join('')}</div>`}).join('');
+    return`<div class="gc ${d===today()?'t':''}" data-col="${d}" data-a="cell" data-d="${d}" aria-label="${fd(d,{weekday:'long',day:'numeric',month:'long'})}">${Array.from({length:24},()=>'<div class="hl"></div>').join('')}${d===today()?`<div class="nowl" style="top:${nowM*PXm}px"></div>`:''}${lanes(timed).map(({i,a,l,n:nn})=>{const dur=calDur(i),h=Math.max(20,dur*PXm-2);return`<div class="bk ${i.cls||''} ${i.done?'done':''}" ${bkAttr(i)} style="--c:${i.color};top:${a*PXm}px;${i.obs?'min-':''}height:${h}px;left:calc(${l/nn*100}% + 1px);width:calc(${100/nn}% - 3px)"><b>${i.k==='task'?`<span class="bkc ${i.done?'on':''}" data-a="tt" data-id="${i.id}" role="checkbox" aria-checked="${i.done}" aria-label="Terminer">${ic('tick',9)}</span>`:''}${i.mark||''}${esc(i.title)}${i.obs||''}</b>${h>=34?`<span class="bt">${i.start}${i.end&&i.end>i.start?'–'+i.end:''}</span>`:''}</div>`}).join('')}</div>`}).join('');
   return`<section class="card wg" style="--n:${n};--hh:${HH}px;padding:0"><div class="wgh corner"></div>${head}<div class="gtm sub">${n>1?'':''}Journée</div>${free}<div class="gtm">${Array.from({length:24},(_,h)=>`<div class="hl"><span>${pad(h)}:00</span></div>`).join('')}</div>${cols}</section><p class="mute" style="margin:10px 4px 0;font-size:12px">Touche une case pour ajouter. Fais glisser un bloc pour le déplacer.</p>`;
 }
 function monthView(){
@@ -640,7 +641,7 @@ function monthView(){
     cells+=`<button class="cd ${d.slice(0,7)!==m?'o':''} ${d===today()?'t':''} ${d===ui.sel?'s':''}" data-a="cd" data-d="${d}" aria-label="${fd(d,{weekday:'long',day:'numeric',month:'long'})} : ${ev.length} événement(s), ${tk.length} tâche(s)"><span class="n">${D(d).getDate()}</span>${ev.slice(0,2).map(e=>`<span class="ev ${evCls(e)}" style="--c:${e.color}">${e.start?e.start+' ':''}${evMark(e)}${esc(e.title)}</span>`).join('')}${ev.length>2||tk.length?`<span class="more">${tk.length?tk.length+' tâche'+(tk.length>1?'s':'')+(ev.length>2?' · ':''):''}${ev.length>2?'+'+(ev.length-2):''}</span>`:''}<span class="dots">${ev.map(e=>`<i style="--c:${e.color}"></i>`).join('')}${tk.map(()=>`<i style="--c:#9299A8"></i>`).join('')}</span></button>`}
   const dayE=E.filter(e=>e.date===ui.sel).sort((a,b)=>(a.start||'').localeCompare(b.start||'')),dayT=L('tasks').filter(t=>t.due===ui.sel).sort(sortT);
   return`<div class="grid"><section class="card s8"><div class="cal">${['lun','mar','mer','jeu','ven','sam','dim'].map(j=>`<div class="dn">${j}</div>`).join('')}${cells}</div></section>
-  ${W('s4',fd(ui.sel,{weekday:'long',day:'numeric',month:'long'}),`${dayE.length} événement(s), ${dayT.length} tâche(s)`,`<button class="lnk" data-a="cdj" data-d="${ui.sel}">Ouvrir le jour</button>`,`<div class="list">${dayE.map(e=>`<button class="row ${evCls(e)}" data-a="ee" data-id="${e.id}"><i class="pdot" style="--c:${e.color};width:10px;height:10px"></i><div class="g"><div class="t">${evMark(e)}${esc(e.title)}</div><div class="m">${e.start?e.start+(e.end?' – '+e.end:''):'Toute la journée'}${e.cancel?' · Annulé':''}</div></div></button>`).join('')}${dayT.map(taskRow).join('')}</div>${dayE.length+dayT.length?'':emp('Rien de prévu ce jour-là.')}<div class="row" style="padding:12px 0 0;background:none"><button class="btn sm" data-a="q" data-k="event">${ic('plus',14)}Événement</button><button class="btn sm" data-a="q" data-k="task">${ic('plus',14)}Tâche</button></div>`)}</div>`;
+  ${W('s4',fd(ui.sel,{weekday:'long',day:'numeric',month:'long'}),`${dayE.length} événement(s), ${dayT.length} tâche(s)`,`<button class="lnk" data-a="cdj" data-d="${ui.sel}">Ouvrir le jour</button>`,`<div class="list">${dayE.map(e=>`<button class="row ${evCls(e)}" data-a="ee" data-id="${e.id}"><i class="pdot" style="--c:${e.color};width:10px;height:10px"></i><div class="g"><div class="t">${evMark(e)}${esc(e.title)}${evObs(e)}</div><div class="m">${e.start?e.start+(e.end?' – '+e.end:''):'Toute la journée'}${e.cancel?' · Annulé':''}</div></div></button>`).join('')}${dayT.map(taskRow).join('')}</div>${dayE.length+dayT.length?'':emp('Rien de prévu ce jour-là.')}<div class="row" style="padding:12px 0 0;background:none"><button class="btn sm" data-a="q" data-k="event">${ic('plus',14)}Événement</button><button class="btn sm" data-a="q" data-k="task">${ic('plus',14)}Tâche</button></div>`)}</div>`;
 }
 function yearView(){
   const y=ui.sel.slice(0,4),cnt={};
@@ -676,7 +677,7 @@ function evGet(id){
 }
 const evMark=e=>(e.cancel?'✕ ':e.exc?'★ ':e.rep||e.serie?'↻ ':'');
 const evCls=e=>(e.cancel?'cx ':'')+(e.exc?'exc':'');
-const evObs=e=>showObs()&&e.obs&&e.obsCal?`<small class="obsv">${esc(e.obs)}</small>`:'';
+const evObs=e=>showObs()&&e.obs?`<span role="button" tabindex="0" class="noteb" data-eid="${e.id}">Note</span>`:'';
 const upsert=(list,e)=>list.some(x=>x.id===e.id)?list.map(x=>x.id===e.id?e:x):[...list,e];
 function evCommit(list,msg){const prev=L('events');put('events',list);toast(msg,()=>{put('events',prev);render()})}
 function evForm(it={},pre={}){
@@ -684,13 +685,13 @@ function evForm(it={},pre={}){
   const fields=[{k:'title',l:'Titre',req:1},{k:'date',l:series||fresh?'Date (début)':'Date',t:'date',req:1},{k:'start',l:'Début',t:'time',half:1},{k:'end',l:'Fin',t:'time',half:1},
     ...(occ?[]:[{k:'rep',l:'Répétition',t:'select',o:REPS},{k:'days',l:'Jours concernés',t:'days',show:v=>v.rep==='c'},{k:'every',l:'Toutes les … semaines',t:'number',show:v=>v.rep==='c'},{k:'until',l:'Fin de répétition (facultative)',t:'date',show:rep}]),
     ...(series?[]:[{k:'exc',l:'Événement exceptionnel',t:'select',o:[['','Non'],['1','Oui']],half:1,show:v=>!v.rep},{k:'cancel',l:'Statut',t:'select',o:[['','Maintenu'],['1','Annulé']],half:1,show:v=>!v.rep}]),
-    {k:'color',l:'Couleur',t:'color'},{k:'note',l:'Description',t:'textarea'},{k:'obs',l:'Observation (facultative)',t:'textarea'},{k:'obsCal',l:'Afficher l’observation dans le calendrier (Jour et Semaine)',t:'check'}];
+    {k:'color',l:'Couleur',t:'color'},{k:'note',l:'Description',t:'textarea'},{k:'obs',l:'Observation (facultative)',t:'textarea'}];
   const saved=it.id&&byId('events',it.id);
   return{title:occ?'Modifier cette occurrence':series?'Modifier toute la série':fresh?'Nouvel événement':'Modifier l’événement',
     val:{date:ui.sel,color:COLORS[1],rep:'',every:1,...pre,...it,exc:it.exc||occ?'1':'',cancel:it.cancel?'1':''},fields,quiet:1,
     check:v=>v.start&&v.end&&v.end<=v.start?'La fin doit être après le début.':v.until&&v.rep&&v.until<v.date?'La fin de répétition précède le début.':'',
     save:v=>{
-      const r=v.rep||'',e={...it,id:it.id||uid(),title:v.title,date:v.date,start:v.start,end:v.end,color:v.color,note:v.note,obs:v.obs,obsCal:v.obsCal,rep:r,until:r?v.until||'':'',days:r==='c'?v.days:[],every:Math.max(1,Math.round(v.every||1)),exc:!r&&!!v.exc,cancel:!r&&!!v.cancel};
+      const r=v.rep||'',e={...it,id:it.id||uid(),title:v.title,date:v.date,start:v.start,end:v.end,color:v.color,note:v.note,obs:v.obs,rep:r,until:r?v.until||'':'',days:r==='c'?v.days:[],every:Math.max(1,Math.round(v.every||1)),exc:!r&&!!v.exc,cancel:!r&&!!v.cancel};
       let list=upsert(L('events'),e);const n=list.length;
       if(!occ)list=list.filter(x=>x.serie!==e.id||(r&&occurs(e,x.orig)));
       evCommit(list,n>list.length?`Enregistré. ${n-list.length} exception(s) hors de la nouvelle règle retirée(s).`:'Enregistré');
@@ -725,6 +726,20 @@ function pause(m,from,n,off){
 }
 const openFormAgain=o=>{$('#dlg').close();openForm(o)};
 document.addEventListener('click',e=>{if(!e.target.closest('[data-a=ev-obs]'))return;put('settings',{...S(),showObs:!showObs()});render()});
+/* bulle « Note » : s’ouvre au clic, se ferme en touchant ailleurs */
+function noteBubble(btn){
+  const old=$('#nbul'),same=old?.dataset.for===btn.dataset.eid;old?.remove();if(same)return;
+  const e=evGet(btn.dataset.eid);if(!e?.obs)return;
+  const b=document.createElement('div');b.id='nbul';b.dataset.for=btn.dataset.eid;b.setAttribute('role','dialog');b.setAttribute('aria-label','Note');b.textContent=e.obs;document.body.appendChild(b);
+  const r=btn.getBoundingClientRect(),w=b.offsetWidth,h=b.offsetHeight;
+  b.style.left=Math.max(8,Math.min(innerWidth-w-8,r.left+r.width/2-w/2))+'px';
+  b.style.top=(r.bottom+8+h>innerHeight?Math.max(8,r.top-h-8):r.bottom+8)+'px';
+}
+document.addEventListener('click',e=>{const t=e.target.closest('.noteb');
+  if(t){e.stopPropagation();e.preventDefault();noteBubble(t);return}
+  if(!e.target.closest('#nbul'))$('#nbul')?.remove()},true);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#nbul')?.remove();if((e.key==='Enter'||e.key===' ')&&e.target.classList?.contains('noteb')){e.preventDefault();e.target.click()}});
+addEventListener('scroll',()=>$('#nbul')?.remove(),true);
 /* ---------- pages ---------- */
 const PAGES={
 accueil(){
