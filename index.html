@@ -515,7 +515,9 @@ async function boot(){
   }catch(e){idb=null;docs=old}
   for(const k in docs)docs[k]={u:docs[k].u,v:clean(k,docs[k].v)};
   ready=true;render();
+  navigator.storage?.estimate?.().then(e=>{if(e?.quota&&e.usage/e.quota>.8)toast('Le stockage de cet appareil est presque plein ('+Math.round(e.usage/1e6)+' Mo). Exporte une copie.')}).catch(()=>{});
 }
+addEventListener('beforeunload',e=>{if(failed||pending){e.preventDefault();e.returnValue=''}});
 if(chan)chan.onmessage=async e=>{
   if(!idb)return;const d=await dbGet(e.data);if(!d)return;docs[e.data]=d;
   if(!$('#dlg').open&&!$('#pal').open&&!/TEXTAREA|INPUT/.test(document.activeElement?.tagName)&&!document.activeElement?.isContentEditable)render();
@@ -950,15 +952,15 @@ function searchItems(q){
   if(!q)[['task','Ajouter une tâche','check'],['event','Ajouter un événement','calendar'],['tx','Ajouter une transaction','wallet'],['note','Écrire une note','note']].forEach(([k,n,i])=>R('Actions',i,n,'',()=>k==='note'?newNote():openForm(FORMS[k]())));
   NAV.forEach(([k,n,i])=>{if(m(n))R('Aller à',i,n,'',()=>go(k))});
   if(!q)return out;
-  L('tasks').filter(t=>m(t.title,t.note)).slice(0,30).forEach(t=>R('Tâches','check',t.title,t.done?'Terminée':t.due?rel(t.due):'',()=>{go('taches');edit('task','tasks',t.id)}));
-  L('events').filter(e=>m(e.title,e.note,e.obs)).slice(0,30).forEach(e=>R('Événements','calendar',e.title,rel(e.date),()=>{ui.month=e.date.slice(0,7);ui.sel=e.date;go('calendrier');evEdit(e.id)}));
-  L('goals').filter(g=>m(g.title)).slice(0,30).forEach(g=>R('Objectifs','target',g.title,`${g.cur}/${g.target}`,()=>{go('objectifs');edit('goal','goals',g.id)}));
-  L('habits').filter(h=>m(h.name)).slice(0,30).forEach(h=>R('Habitudes','repeat',h.name,'',()=>{go('habitudes');edit('habit','habits',h.id)}));
-  L('projects').filter(p=>m(p.name,p.desc,p.obs)).slice(0,30).forEach(p=>R('Projets','folder',p.name,'',()=>openProj(p.id)));
-  L('tx').filter(x=>m(x.label,x.cat)).slice(0,30).forEach(x=>R('Finances','wallet',x.label,money(x.amount),()=>{ui.fm=x.date.slice(0,7);go('finances');edit('tx','tx',x.id)}));
-  L('notes').filter(n=>m(n.title,n.body)).slice(0,30).forEach(n=>R('Notes','note',n.title||n.body.slice(0,40)||'Note sans titre','',()=>{go('notes');$(`textarea[data-n="${n.id}"]`)?.focus()}));
-  FL.forEach((f,l)=>L(f.k).filter(x=>shown(l,x)&&m(x.name,x.desc)).slice(0,20).forEach(x=>R('Formations','book',x.name,f.un,()=>{const p=l===2?byId('matieres',x.parent):null;ui.fo=l===0?x.id:l===1?x.parent:p?.parent||'';ui.ma=l===1?x.id:l===2?x.parent:'';ui.arch=false;go('formations')})));
-  L('contenus').filter(c=>shownC(c)&&m(c.name,c.desc,plain(c.html),c.note,c.statement,...(c.annots||[]).map(a=>a.text),...(c.files||[]).map(f=>f.name))).slice(0,30).forEach(c=>{const t=plain(c.html),i=norm(t).indexOf(q);R('Cours et fiches','note',c.name,i<0?KINDS[c.kind]:'…'+t.slice(Math.max(0,i-15),i+30)+'…',()=>{const ch=byId('chapitres',c.parent),ma=byId('matieres',ch.parent);Object.assign(ui,{fo:ma.parent,ma:ma.id,ch:ch.id,doc:c.id,kind:c.kind,arch:false,src:false});go('formations')})});
+  L('tasks').filter(t=>m(t.title,t.note)).slice(0,100).forEach(t=>R('Tâches','check',t.title,t.done?'Terminée':t.due?rel(t.due):'',()=>{go('taches');edit('task','tasks',t.id)}));
+  L('events').filter(e=>m(e.title,e.note,e.obs)).slice(0,100).forEach(e=>R('Événements','calendar',e.title,rel(e.date),()=>{ui.month=e.date.slice(0,7);ui.sel=e.date;go('calendrier');evEdit(e.id)}));
+  L('goals').filter(g=>m(g.title)).slice(0,100).forEach(g=>R('Objectifs','target',g.title,`${g.cur}/${g.target}`,()=>{go('objectifs');edit('goal','goals',g.id)}));
+  L('habits').filter(h=>m(h.name)).slice(0,100).forEach(h=>R('Habitudes','repeat',h.name,'',()=>{go('habitudes');edit('habit','habits',h.id)}));
+  L('projects').filter(p=>m(p.name,p.desc,p.obs)).slice(0,100).forEach(p=>R('Projets','folder',p.name,'',()=>openProj(p.id)));
+  L('tx').filter(x=>m(x.label,x.cat)).slice(0,100).forEach(x=>R('Finances','wallet',x.label,money(x.amount),()=>{ui.fm=x.date.slice(0,7);go('finances');edit('tx','tx',x.id)}));
+  L('notes').filter(n=>m(n.title,n.body)).slice(0,100).forEach(n=>R('Notes','note',n.title||n.body.slice(0,40)||'Note sans titre','',()=>{ui.npf='';go('notes');setTimeout(()=>{const t=$(`textarea[data-n="${n.id}"]`);t?.scrollIntoView({block:'center'});t?.focus()},60)}));
+  FL.forEach((f,l)=>L(f.k).filter(x=>shown(l,x)&&m(x.name,x.desc)).slice(0,100).forEach(x=>R('Formations','book',x.name,f.un,()=>{const p=l===2?byId('matieres',x.parent):null;ui.fo=l===0?x.id:l===1?x.parent:p?.parent||'';ui.ma=l===1?x.id:l===2?x.parent:'';ui.arch=false;go('formations')})));
+  L('contenus').filter(c=>shownC(c)&&m(c.name,c.desc,plain(c.html),c.note,c.statement,...(c.annots||[]).map(a=>a.text),...(c.files||[]).map(f=>f.name))).slice(0,100).forEach(c=>{const t=plain(c.html),i=norm(t).indexOf(q);R('Cours et fiches','note',c.name,i<0?KINDS[c.kind]:'…'+t.slice(Math.max(0,i-15),i+30)+'…',()=>{const ch=byId('chapitres',c.parent),ma=byId('matieres',ch.parent);Object.assign(ui,{fo:ma.parent,ma:ma.id,ch:ch.id,doc:c.id,kind:c.kind,arch:false,src:false});go('formations')})});
   return out;
 }
 function palRender(){
@@ -978,7 +980,7 @@ document.addEventListener('keydown',e=>{
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();openPal()}
   else if(e.key==='Escape'&&ui.pop){ui.pop=null;popRender()}
   else if(e.key==='Enter'&&e.target.id==='qa'&&e.target.value.trim()){
-    save('tasks',{id:uid(),title:e.target.value.trim(),due:today(),prio:2,project:ui.page==='taches'?ui.pf:'',note:'',done:false,doneAt:null});render();$('#qa')?.focus()}
+    save('tasks',{id:uid(),title:e.target.value.trim(),due:today(),prio:2,project:ui.page==='taches'&&byId('projects',ui.pf)?ui.pf:'',note:'',done:false,doneAt:null});render();$('#qa')?.focus()}
 });
 
 /* ---------- formations ---------- */
@@ -1223,7 +1225,8 @@ document.addEventListener('click',async e=>{
 const CID='742894668239-ioouff1t5bsdo81qvjutmfs2e4krvteo.apps.googleusercontent.com';
 const online=location.protocol==='https:';
 let token='',tokenEnd=0,gis=null,syncing=false,applying=false,syncTimer,syncMsg='';
-if(online){const t=document.createElement('script');t.src='https://accounts.google.com/gsi/client';t.onload=()=>{gis=google.accounts.oauth2.initTokenClient({client_id:CID,scope:'https://www.googleapis.com/auth/drive.appdata',callback:r=>{if(r.access_token){token=r.access_token;tokenEnd=Date.now()+(r.expires_in-60)*1000;keep('orbite-token',JSON.stringify({token,tokenEnd}));keep('orbite-drive','1');gbar();sync(true)}else say('Connexion refusée')},error_callback:()=>say('Connexion annulée')})};document.head.appendChild(t)}
+const loadGis=()=>{if(gis||!online)return;document.querySelector('script[data-gis]')?.remove();const t=document.createElement('script');t.dataset.gis=1;t.onerror=()=>setTimeout(loadGis,15000);t.src='https://accounts.google.com/gsi/client';t.onload=()=>{gis=google.accounts.oauth2.initTokenClient({client_id:CID,scope:'https://www.googleapis.com/auth/drive.appdata',callback:r=>{if(r.access_token){token=r.access_token;tokenEnd=Date.now()+(r.expires_in-60)*1000;keep('orbite-token',JSON.stringify({token,tokenEnd}));keep('orbite-drive','1');gbar();sync(true)}else say('Connexion refusée')},error_callback:()=>say('Connexion annulée')})};document.head.appendChild(t)}
+loadGis();
 const say=m=>{syncMsg=m;const e=$('#gmsg');if(e)e.textContent=m;gbar()};
 /* la connexion (valable 1 h) reste sur l’appareil après un rechargement */
 const keep=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},kept=k=>{try{return localStorage.getItem(k)}catch(e){return''}};
@@ -1239,6 +1242,10 @@ async function api(path,opt={}){
 const listDrive=async()=>{let all=[],p='';do{const j=await(await api('drive/v3/files?spaces=appDataFolder&pageSize=1000&fields=nextPageToken,files(id,name,version)'+(p?'&pageToken='+p:''))).json();all=all.concat(j.files);p=j.nextPageToken}while(p);return all};
 async function upload(name,text,id){
   if(!id)id=(await(await api('drive/v3/files',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,parents:['appDataFolder']})})).json()).id;
+  if(text.length>4e6)try{
+    const s=await api(`upload/drive/v3/files/${id}?uploadType=resumable`,{method:'PATCH',headers:{'Content-Type':'application/json','X-Upload-Content-Type':'text/plain'},body:'{}'}),loc=s.headers.get('Location');
+    if(loc){const r=await fetch(loc,{method:'PUT',headers:{'Content-Type':'text/plain'},body:text});if(!r.ok)throw new Error('envoi '+r.status);return}
+  }catch(e){if(text.length>5e6&&!/Location|envoi/.test(e.message||''))throw e}
   await api(`upload/drive/v3/files/${id}?uploadType=media`,{method:'PATCH',headers:{'Content-Type':'text/plain'},body:text});
 }
 /* chiffrement : PBKDF2 puis AES-GCM */
@@ -1250,12 +1257,18 @@ const askPw=fresh=>new Promise(ok=>{
   const d=document.createElement('dialog');d.innerHTML=`<form class="sheet" method="dialog"><h3>${fresh?'Chiffrer la copie dans Drive ?':'Mot de passe de synchronisation'}</h3><p class="mute" style="margin:10px 0">${fresh?'Choisis un mot de passe (8 caractères au moins), ou laisse vide pour ne pas chiffrer. S’il est perdu, la copie dans Drive sera illisible.':'La copie dans Drive est chiffrée.'}</p><input class="in" type="password" minlength="8" aria-label="Mot de passe">${fresh?'<input class="in" type="password" aria-label="Confirmation" placeholder="Confirmer" style="margin-top:8px">':''}<div class="row" style="background:none;padding:12px 0 0;gap:8px"><button class="btn pri" value="ok">Continuer</button><button class="btn" value="no" formnovalidate>Annuler</button></div></form>`;
   document.body.appendChild(d);d.onclose=()=>{const[a,b]=d.querySelectorAll('input');d.remove();if(d.returnValue!=='ok')return ok(null);if(b&&a.value!==b.value){toast('Les deux mots de passe diffèrent.');return ok(null)}ok(a.value)};d.showModal();
 });
-/* fusion à trois voies : ce qui a changé depuis la dernière synchro l'emporte */
+/* fusion à trois voies : ce qui a changé depuis la dernière synchro l'emporte.
+   Deux versions sont « identiques » si leur contenu l'est, même avec les champs dans un autre ordre ou complétés par clean(). */
+const sk=x=>Array.isArray(x)?x.map(sk):x&&typeof x==='object'?Object.fromEntries(Object.keys(x).sort().map(k=>[k,sk(x[k])])):x;
+const same1=(k,a,b)=>{if(a===undefined||b===undefined)return a===b;const f=x=>JSON.stringify(sk(x));if(f(a)===f(b))return true;
+  const n=x=>k==='settings'?clean(k,x):clean(k,[x])[0];return f(n(a))===f(n(b))};
+function sameDoc(k,a,b){if(k==='settings')return same1(k,a,b);a=a||[];b=b||[];if(a.length!==b.length)return false;const m=new Map(b.map(x=>[x.id,x]));return a.every(x=>m.has(x.id)&&same1(k,x,m.get(x.id)))}
 function merge(base,mine,theirs){
-  const out={},j=x=>JSON.stringify(x);
+  const out={};
   for(const k of[...COLS,'settings']){
     const B=base[k]?.v,M=mine[k],T=theirs[k];if(!M&&!T)continue;
-    const newer=(T?.u||0)>(M?.u||0),pick=(b,m,t)=>j(m)===j(b)?t:j(t)===j(b)?m:m===undefined?t:t===undefined?m:newer?t:m;
+    /* en cas de vrai conflit sur un même élément : la date de l'élément, sinon celle de la collection */
+    const pick=(b,m,t)=>same1(k,m,b)?t:same1(k,t,b)?m:m===undefined?t:t===undefined?m:((+t.upd||0)!==(+m.upd||0)?(+t.upd||0)>(+m.upd||0):(T?.u||0)>(M?.u||0))?t:m;
     let v;
     if(k==='settings')v=!M?T.v:!T?M.v:pick(B,M.v,T.v);
     else{const map=a=>new Map((a||[]).map(x=>[x.id,x])),b=map(B),m=map(M?.v),t=map(T?.v);v=[...new Set([...m.keys(),...t.keys()])].map(id=>pick(b.get(id),m.get(id),t.get(id))).filter(Boolean)}
@@ -1286,14 +1299,20 @@ async function sync(manual){
     for(const id of want){const local=await dbGet('file:'+id),far=byName.get('f-'+id);
       if(local&&!far)await upload('f-'+id,await seal(local,key));
       if(!local&&far){const d=await unseal(await(await api(`drive/v3/files/${far}?alt=media`)).text(),key);if(d.startsWith('data:'))await dbSet('file:'+id,d)}}
-    const same=main&&[...COLS,'settings'].every(k=>JSON.stringify(merged[k]?.v)===JSON.stringify(remote[k]?.v));
+    const same=main&&[...COLS,'settings'].every(k=>sameDoc(k,merged[k]?.v,remote[k]?.v));
     if(!same){
+      /* petite attente au hasard : deux appareils qui synchronisent à la même seconde ne s'écrasent pas */
+      await new Promise(r=>setTimeout(r,Math.random()*1500));
       if(main&&(await listDrive()).find(f=>f.id===main.id)?.version!==main.version){setTimeout(()=>sync(),2000);return}
-      await upload('orbite-sync.json',await seal(JSON.stringify({docs:merged}),key),main?.id);
+      const sent=await seal(JSON.stringify({docs:merged}),key);
+      await upload('orbite-sync.json',sent,main?.id);
+      /* vérification : si quelqu'un a écrit juste après nous, on recommence au lieu de croire que tout est envoyé */
+      const fid=(await listDrive()).find(f=>f.name==='orbite-sync.json')?.id;
+      if(!fid||(await(await api(`drive/v3/files/${fid}?alt=media`)).text())!==sent){setTimeout(()=>sync(),1500);return}
     }
     for(const id of ids(base))if(!want.has(id)&&byName.get('f-'+id))await api('drive/v3/files/'+byName.get('f-'+id),{method:'DELETE'});
     /* applique sur cet appareil, sans perdre ce qui a été saisi pendant l'envoi */
-    flushNotes();const next=merge(before,docs,merged),changed=[...COLS,'settings'].filter(k=>next[k]&&JSON.stringify(next[k].v)!==JSON.stringify(docs[k]?.v));
+    flushNotes();const next=merge(before,docs,merged),changed=[...COLS,'settings'].filter(k=>next[k]&&!sameDoc(k,next[k].v,docs[k]?.v));
     if(changed.length){await snapshot();applying=true;for(const k of changed)put(k,next[k].v);applying=false}
     const id=main?.id||(await listDrive()).find(f=>f.name==='orbite-sync.json').id;
     await dbSet('base',{id,docs:merged});
