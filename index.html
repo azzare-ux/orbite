@@ -302,6 +302,9 @@ button.wgh:hover{color:var(--tx)}
 }
 @media (max-width:760px){.bk b{display:flex;flex-direction:column}.bk .noteb{order:2;align-self:flex-end;float:none;margin:3px 0 0;font-size:8.5px;padding:0 4px}.chip2 .noteb{font-size:8.5px;padding:0 4px;margin-left:3px}}
 #gbtn{position:relative}#gbtn[data-s=ok]::after,#gbtn[data-s=off]::after{content:"";position:absolute;top:6px;right:6px;width:8px;height:8px;border-radius:50%;background:var(--ok)}#gbtn[data-s=off]::after{background:var(--warn)}
+.calm *,.calm *::before,.calm *::after{animation:none!important;transition:none!important}
+.dense .card{padding:12px}.dense .row{padding:6px 10px}.dense .list{gap:6px}.dense .page{gap:12px}
+input[type=checkbox]{accent-color:var(--ac);width:18px;height:18px}
 </style>
 <div class="app">
 <aside class="side" id="side">
@@ -446,6 +449,8 @@ panel:'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/>',
 tick:'<path d="M20 6 9 17l-5-5"/>',
 more:'<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>',
 pin:'<path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>',
+up:'<path d="m18 15-6-6-6 6"/>',
+down:'<path d="m6 9 6 6 6-6"/>',
 cloud:'<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>',
 flame:'<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.3 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>'
 };
@@ -479,7 +484,11 @@ const str=x=>typeof x==='string'?x:'';
 const num=(x,d=0)=>Number.isFinite(+x)?+x:d;
 const isDate=x=>/^\d{4}-\d\d-\d\d$/.test(x),isTime=x=>/^\d\d:\d\d$/.test(x),isId=x=>/^[\w-]+$/.test(x);
 function clean(k,v){
-  if(k==='settings'){const o=v&&typeof v==='object'?v:{};return{...o,name:str(o.name),budget:Math.max(0,num(o.budget)),cur:str(o.cur).replace(/[<>&"']/g,'').slice(0,4)||'€'}}
+  if(k==='settings'){const o=v&&typeof v==='object'?v:{};const col=x=>/^#[0-9a-fA-F]{6}$/.test(x),bad=new Set(['__proto__','constructor','prototype']),HK=['kpi','prod','fin','taches','cal','obj','hab','proj','notes'];
+    const cc={};if(o.cc&&typeof o.cc==='object')for(const[c,v]of Object.entries(o.cc))if(!bad.has(c)&&c.length<=30&&col(v))cc[c]=v;
+    const home={order:[...new Set((Array.isArray(o.home?.order)?o.home.order:[]).filter(x=>HK.includes(x)))],hidden:[...new Set((Array.isArray(o.home?.hidden)?o.home.hidden:[]).filter(x=>HK.includes(x)))]};
+    const notif={};for(const x of['late','today','habits','goals'])notif[x]=o.notif?.[x]!==false;
+    return{...o,cc,home,notif,name:str(o.name),budget:Math.max(0,num(o.budget)),cur:str(o.cur).replace(/[<>&"']/g,'').slice(0,4)||'€'}}
   return(Array.isArray(v)?v:[]).filter(x=>x&&typeof x==='object').map(x=>{
     const o={...x};o.id=isId(o.id)?String(o.id):uid();
     for(const f of['title','name','desc','note','body','label','unit','cat','project','icon','parent','obs'])if(f in o)o[f]=str(o[f]);
@@ -514,6 +523,8 @@ async function boot(){
     navigator.storage?.persist?.();
   }catch(e){idb=null;docs=old}
   for(const k in docs)docs[k]={u:docs[k].u,v:clean(k,docs[k].v)};
+  await loadBak();
+  {const p=prefs();if(!location.hash.slice(1)&&p.page)ui.page=p.page;if(p.cv)ui.cv=p.cv;if(p.tf)ui.tf=p.tf}
   ready=true;render();
   navigator.storage?.estimate?.().then(e=>{if(e?.quota&&e.usage/e.quota>.8)toast('Le stockage de cet appareil est presque plein ('+Math.round(e.usage/1e6)+' Mo). Exporte une copie.')}).catch(()=>{});
 }
@@ -531,8 +542,9 @@ async function undo(){
   await snapshot();for(const k of[...COLS,'settings'])put(k,clean(k,c[k]?.v));render();toast('État précédent restauré');
 }
 let incoming=null,incomingFiles={};
+let lastImport=null;
 function previewImport(x){
-  incoming={};incomingFiles=x.files||{};const rows=[];
+  incoming={};incomingFiles=x.files||{};lastImport=x;const rows=[];
   for(const k of COLS){
     if(!x.docs[k])continue;incoming[k]=clean(k,x.docs[k].v);
     const mine=new Map(L(k).map(i=>[i.id,JSON.stringify(i)]));let n=0,c=0;
@@ -541,7 +553,7 @@ function previewImport(x){
   }
   if(x.docs.settings)incoming.settings=clean('settings',x.docs.settings.v);
   const b=(m,t,c='')=>`<button class="btn ${c}" data-a="imp" data-m="${m}">${t}</button>`;
-  $('#dlg').innerHTML=`<div class="sheet"><div class="fh"><h3>Importer une copie</h3><button type="button" class="ib" data-a="close" aria-label="Fermer">${ic('x')}</button></div><div class="list">${rows.join('')}</div><div class="list" style="margin-top:14px">${b('mine','Fusionner, garder mes versions','pri')}${b('file','Fusionner, prendre les versions du fichier')}${b('all','Remplacer par le fichier','danger')}</div></div>`;
+  $('#dlg').innerHTML=`<div class="sheet"><div class="fh"><h3>Importer une copie</h3><button type="button" class="ib" data-a="close" aria-label="Fermer">${ic('x')}</button></div><div class="list">${rows.join('')}</div><div class="list" style="margin-top:14px">${b('mine','Fusionner, garder mes versions','pri')}${b('file','Fusionner, prendre les versions du fichier')}${b('all','Remplacer par le fichier','danger')}<button class="btn" data-a="impsel">Choisir les onglets à restaurer…</button></div></div>`;
   $('#dlg').showModal();
 }
 async function applyImport(mode){
@@ -848,16 +860,10 @@ notes(){
   ${all.length?`<div style="margin-bottom:16px"><select class="in" style="width:auto;max-width:100%" data-flt="npf" aria-label="Filtrer les notes par projet">${[['','Tous les projets ('+all.length+')'],['__none','Sans projet ('+cnt('__none')+')'],...projOpts().slice(1).map(([v,t])=>[v,t+' ('+cnt(v)+')'])].map(([v,t])=>`<option value="${v}" ${pf===v?'selected':''}>${esc(t)}</option>`).join('')}</select></div>`:''}
   <div class="notes">${N.map(n=>`<div class="card note ${n.pin?'pin':''}"><input data-nt="${n.id}" value="${esc(n.title)}" placeholder="Titre" aria-label="Titre de la note"><textarea data-n="${n.id}" placeholder="Écris ici…" aria-label="Contenu de la note">${esc(n.body)}</textarea><select class="in" data-nproj="${n.id}" aria-label="Projet de la note">${[['','Aucun projet'],...projOpts().slice(1)].map(([v,t])=>`<option value="${v}" ${(n.project||'')===v?'selected':''}>${esc(t)}</option>`).join('')}</select><div class="nf"><span>${fd(iso(new Date(n.upd)),{day:'numeric',month:'short'})}</span><span class="row" style="padding:0;background:none;gap:4px"><button class="ib" style="width:32px;height:32px;${n.pin?'color:var(--ac)':''}" data-a="np" data-id="${n.id}" aria-label="${n.pin?'Désépingler':'Épingler'}">${ic('pin',16)}</button><button class="ib" style="width:32px;height:32px" data-a="nd" data-id="${n.id}" aria-label="Supprimer la note">${ic('trash',16)}</button></span></div></div>`).join('')}</div>${N.length?'':emp(pf?'Aucune note dans ce projet.':'Aucune note. Garde ici tes idées, listes et comptes rendus.',`<br><button class="btn pri" data-a="nn">Écrire une note</button>`)}</div>`;
 },
-parametres(){
-  const s=S();
-  return`<div class="page"><div class="ph"><div><h1>Paramètres</h1><p>Profil, budget et données</p></div></div>
-  <div class="grid">${W('s6','Profil','','',`<label class="l" for="sn">Prénom</label><input class="in" id="sn" value="${esc(s.name)}" maxlength="30" placeholder="Pour te saluer" autocomplete="given-name">`)}
-  ${W('s6','Budget','','',`<div class="fg"><div class="half"><label class="l" for="sb">Budget mensuel</label><input class="in" id="sb" type="number" min="0" step="10" value="${s.budget||''}" placeholder="0"></div><div class="half"><label class="l" for="sc">Devise</label><input class="in" id="sc" value="${esc(s.cur)}" maxlength="4"></div></div>`)}
-  ${W('s12','Données','Elles restent sur cet appareil, dans ce navigateur. Exporte une copie régulièrement.','',`<div class="row" style="padding:0;background:none;flex-wrap:wrap"><button class="btn" data-a="exp">Exporter une copie</button><label class="btn" for="imp">Importer une copie</label><input type="file" id="imp" accept=".json,application/json" hidden>${hasDemo()?'<button class="btn" data-a="undemo">Supprimer les exemples</button>':'<button class="btn" data-a="demo">Charger des exemples</button>'}<label class="l" for="syncmin">Synchro automatique toutes les</label><select class="in" id="syncmin">${[1,5,15].map(n=>`<option value="${n}" ${syncEvery()===n?'selected':''}>${n} minute${n>1?'s':''}</option>`).join('')}</select><button class="btn pri" data-a="gsync">Synchroniser avec Google Drive</button><span class="mute" id="gmsg">${esc(syncMsg)}</span><button class="btn" data-a="undo">Revenir en arrière (import, effacement ou synchro)</button><button class="btn danger" data-a="reset">Tout effacer</button></div>`)}</div></div>`;
-}};
+parametres(){return settingsPage()}};
 
 function render(){
-  if(!ready)return;
+  if(!ready)return;applyLook();
   document.body.classList.toggle('collapsed',ui.collapsed);
   const late=L('tasks').filter(overdue).length;
   $('#nav').innerHTML=`<div class="sec">Principal</div>`+NAV.slice(0,9).map(([k,n,i])=>`<button class="nv" data-a="nav" data-p="${k}" ${ui.page===k?'aria-current="page"':''} title="${n}">${ic(i,20)}<span class="lb">${n}</span>${k==='taches'&&late?`<span class="cnt">${late}</span>`:''}</button>`).join('')+`<div class="sec">Réglages</div><button class="nv" data-a="nav" data-p="parametres" ${ui.page==='parametres'?'aria-current="page"':''} title="Paramètres">${ic('sliders',20)}<span class="lb">Paramètres</span></button>`;
@@ -867,17 +873,17 @@ function render(){
   $('#avatar').textContent=(S().name||'O').trim().charAt(0).toUpperCase();
   $('#kb').textContent=/Mac|iPhone|iPad/.test(navigator.platform)?'⌘ K':'Ctrl K';
   $('#view').innerHTML=PAGES[ui.page]();
-  growAll($('#view'));status();popRender();
+  applyHome();growAll($('#view'));status();popRender();if(ui.page==='parametres')fillStorage();
   if(ui.needScroll&&ui.page==='calendrier'&&(ui.cv==='jour'||ui.cv==='semaine')){const w=$('.wg');if(w)scrollTo(0,Math.max(0,w.getBoundingClientRect().top+scrollY+7*HH-80))}ui.needScroll=false;
 }
 
 /* ---------- notifications et menu d'ajout ---------- */
 function notifs(){
   const n=[],T=L('tasks').filter(overdue);
-  if(T.length)n.push({t:`${T.length} tâche${T.length>1?'s':''} en retard`,s:esc(T[0].title)+(T.length>1?' et d’autres':''),p:'taches',f:'late'});
-  evs(today(),today()).filter(e=>!e.cancel).forEach(e=>n.push({t:esc(e.title),s:'Aujourd’hui'+(e.start?' à '+e.start:''),p:'calendrier'}));
-  const H=L('habits').filter(h=>hActive(h,today())&&!habitDone(h,today()));if(H.length)n.push({t:`${H.length} habitude${H.length>1?'s':''} à cocher`,s:esc(H.map(h=>h.name).slice(0,2).join(', ')),p:'habitudes'});
-  L('goals').filter(g=>g.deadline&&g.cur<g.target&&g.deadline>=today()&&g.deadline<=add(today(),7)).forEach(g=>n.push({t:'Échéance proche : '+esc(g.title),s:rel(g.deadline),p:'objectifs'}));
+  if(nf().late&&T.length)n.push({t:`${T.length} tâche${T.length>1?'s':''} en retard`,s:esc(T[0].title)+(T.length>1?' et d’autres':''),p:'taches',f:'late'});
+  if(nf().today)evs(today(),today()).filter(e=>!e.cancel).forEach(e=>n.push({t:esc(e.title),s:'Aujourd’hui'+(e.start?' à '+e.start:''),p:'calendrier'}));
+  const H=L('habits').filter(h=>hActive(h,today())&&!habitDone(h,today()));if(nf().habits&&H.length)n.push({t:`${H.length} habitude${H.length>1?'s':''} à cocher`,s:esc(H.map(h=>h.name).slice(0,2).join(', ')),p:'habitudes'});
+  if(nf().goals)L('goals').filter(g=>g.deadline&&g.cur<g.target&&g.deadline>=today()&&g.deadline<=add(today(),7)).forEach(g=>n.push({t:'Échéance proche : '+esc(g.title),s:rel(g.deadline),p:'objectifs'}));
   return n;
 }
 function popRender(){
@@ -1479,6 +1485,142 @@ const flushNotes=()=>Object.values(nT).forEach(p=>{clearTimeout(p.t);p.run()});
 addEventListener('pagehide',flushNotes);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)flushNotes()});
 boot();
+/* ---------- réglages : accueil, couleurs, notifications, affichage, vues, sauvegardes, données ---------- */
+const CATS0={...CATS},ACCENTS=['#8B5CF6','#38BDF8','#34D399','#FBBF24','#F472B6','#FB923C'];
+const HOME=[['kpi','Chiffres clés',''],['prod','Productivité','Productivité'],['fin','Finances','Finances'],['taches','Tâches','Tâches'],['cal','Calendrier','Calendrier'],['obj','Objectifs','Objectifs'],['hab','Habitudes','Habitudes'],['proj','Projets','Projets'],['notes','Notes rapides','Notes rapides']];
+const TABS=[['taches','Tâches',['tasks']],['calendrier','Calendrier',['events']],['objectifs','Objectifs',['goals']],['projets','Projets',['projects']],['finances','Finances',['tx']],['habitudes','Habitudes',['habits']],['notes','Notes',['notes']],['formations','Formations (matières, chapitres, contenus)',['formations','matieres','chapitres','contenus']],['reglages','Réglages (accueil, couleurs, notifications)',['settings']]];
+const tabCount=(src,t)=>TABS.find(x=>x[0]===t)[2].reduce((n,k)=>n+(k==='settings'?(src[k]?1:0):(src[k]?.v||[]).length),0);
+/* préférences propres à cet appareil (affichage, vues de départ, sauvegardes) */
+function prefs(){let o={};try{o=JSON.parse(localStorage.getItem('orbite-prefs'))||{}}catch(e){}
+  const pick=(v,l,d)=>l.includes(v)?v:d;
+  return{size:pick(+o.size,[90,100,110,125],100),dense:!!o.dense,calm:!!o.calm,accent:pick(o.accent,ACCENTS,ACCENTS[0]),page:pick(o.page,NAV.map(n=>n[0]),''),cv:pick(o.cv,['jour','semaine','mois','annee'],''),tf:pick(o.tf,['todo','late','all'],''),
+    bakOn:o.bakOn!==false,bakEvery:pick(+o.bakEvery,[1,6,24,168],24),bakKeep:pick(+o.bakKeep,[3,7,14,30],7)}}
+const setPrefs=p=>{try{localStorage.setItem('orbite-prefs',JSON.stringify(p))}catch(e){toast('Préférence impossible à enregistrer sur cet appareil.')}};
+const nf=()=>({late:true,today:true,habits:true,goals:true,...(S().notif||{})});
+function applyLook(){
+  const p=prefs(),r=document.documentElement;r.style.zoom=p.size===100?'':p.size/100;r.style.setProperty('--ac',p.accent);
+  document.body.classList.toggle('dense',p.dense);document.body.classList.toggle('calm',p.calm);
+  for(const k of Object.keys(CATS))if(!(k in CATS0))delete CATS[k];Object.assign(CATS,CATS0,S().cc||{});
+}
+function homeCfg(){const h=S().home||{},ok=k=>HOME.some(x=>x[0]===k),o=(h.order||[]).filter(ok);return{order:[...new Set([...o,...HOME.map(x=>x[0])])],hidden:(h.hidden||[]).filter(ok)}}
+function applyHome(){
+  if(ui.page!=='accueil')return;const v=$('#view'),grid=v.querySelector('.grid');if(!grid)return;
+  const{order,hidden}=homeCfg(),secs={};grid.querySelectorAll(':scope>section').forEach(s=>{const h=HOME.find(x=>x[2]&&x[2]===s.querySelector('h2')?.textContent);if(h)secs[h[0]]=s});
+  for(const k of order){const s=secs[k];if(s)hidden.includes(k)?s.remove():grid.appendChild(s)}
+  if(hidden.includes('kpi'))v.querySelector('.kpi')?.remove();
+}
+/* ----- sauvegardes locales (dans le navigateur de cet appareil) ----- */
+let bakIdx=[],bakBusy=false;
+const sig=t=>{let h=0;for(let i=0;i<t.length;i+=7)h=(h*31+t.charCodeAt(i))|0;return t.length+':'+h};
+async function loadBak(){try{if(idb)bakIdx=(await dbGet('bakidx'))||[]}catch(e){bakIdx=[]}}
+async function makeBackup(why,auto){
+  if(!idb)return false;
+  try{const ts=Date.now(),c=JSON.parse(JSON.stringify(docs)),txt=JSON.stringify(c);
+    await dbSet('bak:'+ts,{ts,docs:c});
+    bakIdx=[{ts,why,auto:!!auto,size:txt.length,sig:sig(txt),n:Object.fromEntries(COLS.map(k=>[k,(c[k]?.v||[]).length]))},...bakIdx];
+    const drop=bakIdx.filter(b=>b.auto).slice(prefs().bakKeep);for(const b of drop)await dbDel('bak:'+b.ts);
+    bakIdx=bakIdx.filter(b=>!drop.includes(b));await dbSet('bakidx',bakIdx);return true}
+  catch(e){return false}
+}
+async function bakTick(){
+  const p=prefs();if(!ready||!idb||!p.bakOn||bakBusy||!COLS.some(k=>L(k).length))return;
+  const last=bakIdx.find(b=>b.auto)?.ts||bakIdx[0]?.ts||0;if(Date.now()-last<p.bakEvery*36e5)return;
+  if(bakIdx[0]?.sig===sig(JSON.stringify(docs)))return;
+  bakBusy=true;await makeBackup('Automatique',true);bakBusy=false;if(ui.page==='parametres'&&!document.activeElement?.closest('#view input,#view select'))render();
+}
+setInterval(bakTick,60000);setTimeout(bakTick,4000);
+async function saveFile(name,data){
+  try{const dl=await claude.use('downloads');if(!dl)throw 0;await dl.save({filename:name,data})}
+  catch(err){const u=URL.createObjectURL(new Blob([data],{type:'application/json'})),l=document.createElement('a');l.href=u;l.download=name;document.body.appendChild(l);l.click();l.remove();toast('Fichier téléchargé')}
+}
+async function exportTabs(tabs){
+  flushNotes();const ks=tabs.flatMap(t=>TABS.find(x=>x[0]===t)[2]),d={},files={};
+  ks.forEach(k=>{if(docs[k])d[k]=docs[k]});
+  if(idb&&ks.includes('contenus'))for(const c of L('contenus'))for(const f of c.files||[]){const x=await dbGet('file:'+f.id);if(x)files[f.id]=x}
+  await saveFile('orbite-'+tabs.join('-')+'-'+today()+'.json',JSON.stringify({app:'orbite',partial:true,docs:d,files},null,1));
+}
+/* ----- restaurer un ou plusieurs onglets depuis un fichier ou une sauvegarde ----- */
+let restoreSrc=null;
+function restoreDialog(title,src){
+  restoreSrc=src;
+  const rows=TABS.map(([t,n])=>{const a=tabCount(src.docs,t),b=tabCount(docs,t);return`<label class="row" style="gap:10px"><input type="checkbox" data-rt="${t}" ${a?'':'disabled'}><span class="g">${n}<span class="m"><span>${a?a+' dans la copie':'absent de la copie'}</span><span>${b} actuellement</span></span></span></label>`}).join('');
+  $('#dlg').innerHTML=`<div class="sheet"><div class="fh"><h3>${esc(title)}</h3><button type="button" class="ib" data-a="close" aria-label="Fermer">${ic('x')}</button></div><p class="mute" style="margin-bottom:12px">Coche les onglets à restaurer. Les autres ne bougent pas. Un point de restauration est créé avant.</p><div class="list">${rows}</div><label class="l" for="rmode" style="margin-top:14px">Méthode</label><select class="in" id="rmode"><option value="replace">Remplacer l’onglet par la copie</option><option value="merge">Ajouter ce qui manque, garder mes versions</option></select><p class="mute" style="margin-top:10px;font-size:12px">Si la synchro Drive est active, un remplacement sera aussi appliqué sur tes autres appareils. Les réglages sont toujours remplacés.</p><div class="fa" style="margin-top:14px"><button type="button" class="btn" data-a="close">Annuler</button><button type="button" class="btn pri" data-a="rsub">Restaurer</button></div></div>`;
+  $('#dlg').showModal();
+}
+async function applyRestore(){
+  const src=restoreSrc,tabs=[...document.querySelectorAll('#dlg [data-rt]:checked')].map(c=>c.dataset.rt),mode=$('#rmode').value;
+  if(!src||!tabs.length)return toast('Coche au moins un onglet.');
+  try{await snapshot()}catch(e){return toast('Point de restauration impossible : rien n’a été restauré.')}
+  await makeBackup('Avant restauration',true);
+  try{if(src.files&&idb)for(const[id,d]of Object.entries(src.files))if(isId(id)&&String(d).startsWith('data:')&&!await dbGet('file:'+id))await dbSet('file:'+id,d)}catch(e){return toast('Fichiers joints impossibles à enregistrer : restauration annulée.')}
+  for(const t of tabs)for(const k of TABS.find(x=>x[0]===t)[2]){
+    const d=src.docs[k];if(!d)continue;
+    if(k==='settings'){put(k,clean(k,d.v));continue}
+    const v=clean(k,d.v);
+    if(mode==='replace')put(k,v);else{const m=new Map(L(k).map(i=>[i.id,i]));for(const i of v)if(!m.has(i.id))m.set(i.id,i);put(k,[...m.values()])}
+  }
+  $('#dlg').close();restoreSrc=null;render();toast(tabs.length+' onglet'+(tabs.length>1?'s':'')+' restauré'+(tabs.length>1?'s':'')+'. « Revenir en arrière » est disponible.');
+}
+/* ----- page Paramètres ----- */
+const cb=(attr,val,label,on)=>`<label class="row" style="gap:10px;padding:8px 10px"><input type="checkbox" ${attr}="${val}" ${on?'checked':''}><span class="g">${label}</span></label>`;
+const sel=(key,opts,cur)=>`<select class="in" data-pref="${key}" ${typeof opts[0][0]==='number'?'data-num="1"':''} aria-label="${key}">${opts.map(([v,t])=>`<option value="${v}" ${v===cur?'selected':''}>${t}</option>`).join('')}</select>`;
+const fmtB=n=>n>1e6?(n/1e6).toFixed(1)+' Mo':Math.max(1,Math.round(n/1e3))+' Ko';
+function settingsPage(){
+  const s=S(),p=prefs(),h=homeCfg(),nfc=nf(),cc={...CATS0,...(s.cc||{})};
+  const used=new Set(L('tx').map(x=>x.cat).filter(Boolean)),cats=[...new Set([...Object.keys(CATS0),...used,...Object.keys(s.cc||{})])];
+  const bak=bakIdx.map(b=>`<div class="row"><div class="g"><div class="t">${fd(iso(new Date(b.ts)),{day:'numeric',month:'short',year:'numeric'})} à ${new Date(b.ts).toTimeString().slice(0,5)}</div><div class="m"><span>${esc(b.why)}</span><span>${fmtB(b.size)}</span><span>${(b.n?.tasks||0)} tâches · ${(b.n?.notes||0)} notes · ${(b.n?.events||0)} événements</span></div></div><button class="btn sm" data-a="bkres" data-ts="${b.ts}">Restaurer…</button><button class="ib" data-a="bkdl" data-ts="${b.ts}" aria-label="Télécharger cette sauvegarde">${ic('down')}</button><button class="ib" data-a="bkdel" data-ts="${b.ts}" aria-label="Supprimer cette sauvegarde">${ic('trash',16)}</button></div>`).join('');
+  const rows=TABS.filter(t=>t[0]!=='reglages').map(([t,n,ks])=>{const items=tabCount(docs,t),size=ks.reduce((a,k)=>a+JSON.stringify(docs[k]?.v||[]).length,0);return`<div class="row"><span class="g">${n}</span><span class="mute">${items} élément${items>1?'s':''} · ${fmtB(size)}</span></div>`}).join('');
+  const files=L('contenus').flatMap(c=>c.files||[]),fsize=files.reduce((a,f)=>a+(+f.size||0),0);
+  return`<div class="page"><div class="ph"><div><h1>Paramètres</h1><p>Profil, accueil, affichage, sauvegardes et données</p></div></div>
+  <div class="grid">${W('s6','Profil','','',`<label class="l" for="sn">Prénom</label><input class="in" id="sn" value="${esc(s.name)}" maxlength="30" placeholder="Pour te saluer" autocomplete="given-name">`)}
+  ${W('s6','Budget','','',`<div class="fg"><div class="half"><label class="l" for="sb">Budget mensuel</label><input class="in" id="sb" type="number" min="0" step="10" value="${s.budget||''}" placeholder="0"></div><div class="half"><label class="l" for="sc">Devise</label><input class="in" id="sc" value="${esc(s.cur)}" maxlength="4"></div></div>`)}
+  ${W('s6','Personnalisation de l’accueil','Affiche, masque et réordonne les blocs','',`<div class="list">${h.order.map((k,i)=>{const n=HOME.find(x=>x[0]===k)[1];return`<div class="row" style="padding:4px 10px"><label class="g" style="display:flex;gap:10px;align-items:center"><input type="checkbox" data-home="${k}" ${h.hidden.includes(k)?'':'checked'}>${n}</label>${k==='kpi'?'':`<button class="ib" style="width:32px;height:32px" data-a="hmv" data-k="${k}" data-d="-1" aria-label="Monter ${n}" ${i<=1?'disabled':''}>${ic('up')}</button><button class="ib" style="width:32px;height:32px" data-a="hmv" data-k="${k}" data-d="1" aria-label="Descendre ${n}" ${i===h.order.length-1?'disabled':''}>${ic('down')}</button>`}</div>`}).join('')}</div>`)}
+  ${W('s6','Couleurs des catégories','Catégories de dépenses (Finances et Accueil)','',`<div class="list">${cats.map(c=>`<label class="row" style="gap:10px;padding:6px 10px"><input type="color" data-cc="${esc(c)}" value="${cc[c]||'#9299A8'}" aria-label="Couleur de ${esc(c)}" style="width:40px;height:30px;border:0;background:none;padding:0"><span class="g">${esc(c)}</span></label>`).join('')}</div><button class="btn sm" style="margin-top:10px" data-a="ccreset">Remettre les couleurs d’origine</button>`)}
+  ${W('s6','Notifications','Ce qui apparaît dans la cloche','',`<div class="list">${cb('data-notif','late','Tâches en retard',nfc.late)}${cb('data-notif','today','Événements du jour',nfc.today)}${cb('data-notif','habits','Habitudes à cocher',nfc.habits)}${cb('data-notif','goals','Échéances d’objectifs (7 jours)',nfc.goals)}</div>`)}
+  ${W('s6','Affichage','Pour cet appareil','',`<label class="l">Taille du texte</label>${sel('size',[[90,'Petite (90 %)'],[100,'Normale (100 %)'],[110,'Grande (110 %)'],[125,'Très grande (125 %)']],p.size)}<div class="list" style="margin-top:8px">${cb('data-pref','dense','Affichage compact',p.dense)}${cb('data-pref','calm','Réduire les animations',p.calm)}</div><label class="l" style="margin-top:10px">Couleur d’accent</label><div class="row" style="padding:0;background:none;gap:10px;flex-wrap:wrap">${ACCENTS.map(c=>`<button data-accent="${c}" aria-label="Accent ${c}" aria-pressed="${p.accent===c}" style="width:32px;height:32px;border-radius:50%;background:${c};box-shadow:${p.accent===c?'0 0 0 3px var(--bg),0 0 0 5px '+c:'none'}"></button>`).join('')}</div>`)}
+  ${W('s6','Vues par défaut','Au démarrage de l’application, sur cet appareil','',`<label class="l">Page d’ouverture</label>${sel('page',[['','Celle de ton dernier passage'],...NAV.map(n=>[n[0],n[1]])],p.page)}<label class="l" style="margin-top:10px">Vue du calendrier</label>${sel('cv',[['','Semaine (par défaut)'],['jour','Jour'],['semaine','Semaine'],['mois','Mois'],['annee','Année']],p.cv)}<label class="l" style="margin-top:10px">Tâches affichées</label>${sel('tf',[['','À faire (par défaut)'],['todo','À faire'],['late','En retard'],['all','Toutes']],p.tf)}`)}
+  ${W('s6','Sauvegardes automatiques','Copies gardées dans le navigateur de cet appareil, sans les fichiers joints','',`<div class="list">${cb('data-pref','bakOn','Activer les sauvegardes automatiques',p.bakOn)}</div><label class="l" style="margin-top:8px">Fréquence maximale</label>${sel('bakEvery',[[1,'Toutes les heures'],[6,'Toutes les 6 heures'],[24,'Chaque jour'],[168,'Chaque semaine']],p.bakEvery)}<label class="l" style="margin-top:10px">Nombre de copies automatiques gardées</label>${sel('bakKeep',[[3,'3'],[7,'7'],[14,'14'],[30,'30']],p.bakKeep)}<p class="mute" style="margin:10px 0;font-size:12px">${bakIdx[0]?'Dernière sauvegarde : '+fd(iso(new Date(bakIdx[0].ts)),{day:'numeric',month:'long'})+' à '+new Date(bakIdx[0].ts).toTimeString().slice(0,5):'Aucune sauvegarde pour l’instant.'} Une copie n’est faite que si tes données ont changé.</p><button class="btn pri" data-a="bknow">Sauvegarder maintenant</button>`)}
+  ${W('s6','Historique des sauvegardes',`${bakIdx.length} copie${bakIdx.length>1?'s':''} sur cet appareil`,bakIdx.length?'<button class="lnk" data-a="bkclear">Tout supprimer</button>':'',`<div class="list">${bak||'<p class="mute">Rien à afficher. Les copies apparaissent ici, et avant chaque import ou restauration.</p>'}</div>`)}
+  ${W('s6','Exporter par onglet','Un fichier avec seulement les onglets cochés','',`<div class="list">${TABS.map(([t,n])=>cb('data-xt',t,n,t!=='reglages')).join('')}</div><button class="btn pri" style="margin-top:10px" data-a="xtab">Exporter la sélection</button>`)}
+  ${W('s6','Restaurer un seul onglet','Depuis un fichier ou une sauvegarde','',`<p class="mute" style="margin-bottom:12px">Choisis un fichier d’export (complet ou par onglet), puis coche les onglets à restaurer. Pour une sauvegarde automatique, utilise « Restaurer… » dans l’historique.</p><label class="btn" for="rsel">Choisir un fichier…</label><input type="file" id="rsel" accept=".json,application/json" hidden>`)}
+  ${W('s12','Données et stockage','Elles restent sur cet appareil, dans ce navigateur','',`<div class="list">${rows}<div class="row"><span class="g">Fichiers joints</span><span class="mute">${files.length} · ${fmtB(fsize)}</span></div><div class="row"><span class="g">Sauvegardes locales</span><span class="mute">${bakIdx.length} · ${fmtB(bakIdx.reduce((a,b)=>a+b.size,0))}</span></div></div><div id="stor" class="mute" style="margin:12px 0"></div>
+  <div class="row" style="padding:0;background:none;flex-wrap:wrap"><button class="btn" data-a="exp">Exporter tout</button><label class="btn" for="imp">Importer une copie</label><input type="file" id="imp" accept=".json,application/json" hidden>${hasDemo()?'<button class="btn" data-a="undemo">Supprimer les exemples</button>':'<button class="btn" data-a="demo">Charger des exemples</button>'}<button class="btn" data-a="persist">Protéger le stockage</button><button class="btn" data-a="undo">Revenir en arrière (import, effacement ou synchro)</button><button class="btn danger" data-a="reset">Tout effacer</button></div>
+  <div class="row" style="padding:14px 0 0;background:none;flex-wrap:wrap"><label class="l" for="syncmin" style="margin:0">Synchro Drive toutes les</label><select class="in" id="syncmin" style="width:auto">${[1,5,15].map(n=>`<option value="${n}" ${syncEvery()===n?'selected':''}>${n} minute${n>1?'s':''}</option>`).join('')}</select><button class="btn pri" data-a="gsync">Synchroniser avec Google Drive</button><span class="mute" id="gmsg">${esc(syncMsg)}</span></div>`)}
+  </div></div>`;
+}
+async function fillStorage(){
+  const e=$('#stor');if(!e)return;
+  try{const[est,per]=await Promise.all([navigator.storage?.estimate?.(),navigator.storage?.persisted?.()]);
+    e.textContent=est?`Espace utilisé : ${fmtB(est.usage)} sur ${fmtB(est.quota)} disponibles. Stockage ${per?'protégé : le navigateur ne l’effacera pas de lui-même.':'non protégé : le navigateur peut l’effacer s’il manque de place. Utilise « Protéger le stockage ».'}`:'Estimation du stockage indisponible sur ce navigateur.'}
+  catch(err){e.textContent=''}
+}
+/* ----- actions ----- */
+document.addEventListener('change',async e=>{
+  const t=e.target,d=t.dataset||{};
+  if('pref' in d){const p=prefs();p[d.pref]=t.type==='checkbox'?t.checked:d.num?+t.value:t.value;setPrefs(p);applyLook();render();return}
+  if(d.notif){put('settings',{...S(),notif:{...nf(),[d.notif]:t.checked}});render();return}
+  if(d.home){const h=homeCfg();put('settings',{...S(),home:{order:h.order,hidden:t.checked?h.hidden.filter(k=>k!==d.home):[...h.hidden,d.home]}});render();return}
+  if(d.cc){put('settings',{...S(),cc:{...(S().cc||{}),[d.cc]:t.value}});render();return}
+  if(t.id==='rsel'&&t.files[0]){try{const x=JSON.parse(await t.files[0].text());if(x.app!=='orbite'||!x.docs)throw 0;restoreDialog('Restaurer depuis un fichier',{docs:x.docs,files:x.files||{}})}catch(err){toast('Ce fichier n’est pas une copie d’Orbite.')}t.value=''}
+});
+document.addEventListener('click',async e=>{
+  const a=e.target.closest('[data-a],[data-accent]');if(!a)return;
+  if(a.dataset.accent){setPrefs({...prefs(),accent:a.dataset.accent});applyLook();render();return}
+  const ts=+a.dataset.ts;
+  switch(a.dataset.a){
+    case'hmv':{const h=homeCfg(),i=h.order.indexOf(a.dataset.k),j=i+ +a.dataset.d;if(j<1||j>=h.order.length)break;[h.order[i],h.order[j]]=[h.order[j],h.order[i]];put('settings',{...S(),home:{order:h.order,hidden:h.hidden}});render();break}
+    case'ccreset':{const s={...S()};delete s.cc;put('settings',s);render();toast('Couleurs d’origine rétablies');break}
+    case'bknow':{if(!await makeBackup('Manuelle',false))return toast('Sauvegarde impossible (stockage indisponible ou plein).');render();toast('Sauvegarde créée');break}
+    case'bkres':{const b=await dbGet('bak:'+ts).catch(()=>null);if(!b)return toast('Cette sauvegarde est introuvable.');restoreDialog('Restaurer la sauvegarde du '+fd(iso(new Date(ts)),{day:'numeric',month:'long'}),{docs:b.docs});break}
+    case'bkdl':{const b=await dbGet('bak:'+ts).catch(()=>null);if(!b)return toast('Cette sauvegarde est introuvable.');await saveFile('orbite-sauvegarde-'+iso(new Date(ts))+'.json',JSON.stringify({app:'orbite',docs:b.docs},null,1));break}
+    case'bkdel':{if(!a.dataset.sure){a.dataset.sure=1;a.setAttribute('aria-label','Confirmer la suppression');a.style.color='var(--bad)';return}try{await dbDel('bak:'+ts);bakIdx=bakIdx.filter(b=>b.ts!==ts);await dbSet('bakidx',bakIdx)}catch(err){return toast('Suppression impossible.')}render();break}
+    case'bkclear':{if(!a.dataset.sure){a.dataset.sure=1;a.textContent='Confirmer : tout supprimer';return}try{for(const b of bakIdx)await dbDel('bak:'+b.ts);bakIdx=[];await dbSet('bakidx',bakIdx)}catch(err){return toast('Suppression impossible.')}render();break}
+    case'xtab':{const t=[...document.querySelectorAll('[data-xt]:checked')].map(c=>c.dataset.xt);if(!t.length)return toast('Coche au moins un onglet.');await exportTabs(t);break}
+    case'rsub':await applyRestore();break;
+    case'impsel':if(lastImport)restoreDialog('Restaurer depuis le fichier',{docs:lastImport.docs,files:lastImport.files||{}});break;
+    case'persist':{const ok=await navigator.storage?.persist?.();toast(ok?'Stockage protégé.':'Le navigateur n’a pas accordé la protection (elle peut dépendre de l’usage du site).');fillStorage();break}
+  }
+});
 </script>
 </body>
 </html>
