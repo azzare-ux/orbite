@@ -487,6 +487,7 @@ function clean(k,v){
   if(k==='settings'){const o=v&&typeof v==='object'?v:{};const col=x=>/^#[0-9a-fA-F]{6}$/.test(x),bad=new Set(['__proto__','constructor','prototype']),HK=['resume','prio','progres','semaine','kpi','prod','fin','taches','cal','obj','hab','proj','notes'];
     const cc={};if(o.cc&&typeof o.cc==='object')for(const[c,v]of Object.entries(o.cc))if(!bad.has(c)&&c.length<=30&&col(v))cc[c]=v;
     const home={order:[...new Set((Array.isArray(o.home?.order)?o.home.order:[]).filter(x=>HK.includes(x)))],hidden:[...new Set((Array.isArray(o.home?.hidden)?o.home.hidden:[]).filter(x=>HK.includes(x)))]};
+    home.cfg={};for(const x of HK){const c=o.home?.cfg?.[x];if(!c||typeof c!=='object')continue;const n={};if([3,4,6,8,12].includes(c.w))n.w=c.w;if(Number.isInteger(c.h)&&c.h>=2&&c.h<=10)n.h=c.h;if(col(c.c))n.c=c.c;if(typeof c.t==='string'&&c.t.trim())n.t=c.t.slice(0,40);home.cfg[x]=n}
     const notif={};for(const x of['late','today','habits','goals'])notif[x]=o.notif?.[x]!==false;
     return{...o,cc,home,notif,name:str(o.name),budget:Math.max(0,num(o.budget)),cur:str(o.cur).replace(/[<>&"']/g,'').slice(0,4)||'€'}}
   return(Array.isArray(v)?v:[]).filter(x=>x&&typeof x==='object').map(x=>{
@@ -793,7 +794,7 @@ accueil(){
   const cl=Object.entries(cats).sort((a,b)=>b[1]-a[1]);
   const q=L('notes').find(n=>n.id==='quick');
   return`<div class="page"><div class="ph"><div><h1>${greet()}</h1><p>${fd(today(),{weekday:'long',day:'numeric',month:'long',year:'numeric'})}. Voici ta vue d’ensemble.</p></div><button class="btn sm" data-a="hedit" aria-expanded="${!!ui.homeEdit}">${ui.homeEdit?'Terminer':'Personnaliser'}</button></div>
-  ${ui.homeEdit?`<div style="margin-bottom:16px">${W('','Mes cartes','Coche pour afficher, flèches pour déplacer','',homeList())}</div>`:''}
+  ${ui.homeEdit?homeBar():''}
   ${hasDemo()?`<div class="banner"><span>Tu vois des <b>données d’exemple</b>. Tu peux les modifier ou les retirer.</span><button class="btn sm" data-a="undemo">Supprimer les exemples</button></div>`:''}
   ${!T.length&&!L('events').length&&!G.length&&!H.length?`<div class="banner"><span>Tout est vide pour l’instant. Ajoute ta première tâche ou charge des exemples pour découvrir Orbite.</span><button class="btn sm pri" data-a="demo">Charger des exemples</button></div>`:''}
   <div class="kpi">
@@ -1532,12 +1533,51 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a=punset],
 document.addEventListener('change',e=>{if(e.target.id==='psel'&&e.target.value)setFocus(e.target.value,today())});
 document.addEventListener('keydown',e=>{const v=e.target.id==='pnew'&&e.key==='Enter'&&e.target.value.trim();if(!v||focusT().length>=3)return;
   save('tasks',{id:uid(),title:v,due:today(),prio:1,project:'',note:'',done:false,doneAt:null,focus:today()});render();$('#pnew')?.focus()});
+const WID=[[3,'Quart'],[4,'Tiers'],[6,'Moitié'],[8,'Deux tiers'],[12,'Pleine largeur']],wcfg=k=>S().home?.cfg?.[k]||{},hname=k=>wcfg(k).t||HOME.find(x=>x[0]===k)[1];
+function setHome(p){const h=homeCfg();put('settings',{...S(),home:{...S().home,order:h.order,hidden:h.hidden,...p}})}
+function setW(k,p){const c={...wcfg(k),...p};for(const x in c)if(!c[x])delete c[x];setHome({cfg:{...S().home?.cfg,[k]:c}});render()}
+function homeBar(){const{hidden}=homeCfg();return`<div class="banner" style="flex-wrap:wrap"><span>Glisse <b>⠿</b> pour déplacer, tire <b>◢</b> pour redimensionner.</span>${hidden.map(k=>`<button class="btn sm" data-a="wadd" data-k="${k}">+ ${esc(hname(k))}</button>`).join('')}<button class="btn sm" data-a="wreset">Disposition d’origine</button></div>`}
+function wTools(k){const c=wcfg(k),sel=(f,l,o,v)=>`<select class="in" data-wf="${f}" data-k="${k}" aria-label="${l}">${o.map(([x,n])=>`<option value="${x}" ${x==v?'selected':''}>${n}</option>`).join('')}</select>`;
+  return`<div class="wtools"><button class="ib wdrag" data-k="${k}" aria-label="Déplacer (ou flèches du clavier)">⠿</button><input class="in" data-wf="t" data-k="${k}" value="${esc(c.t||'')}" placeholder="${esc(HOME.find(x=>x[0]===k)[1])}" maxlength="40" aria-label="Titre">${sel('w','Largeur',WID,c.w||wDef[k])}${sel('h','Hauteur',[[0,'Hauteur auto'],...[2,3,4,5,6,7,8,9,10].map(n=>[n,n*80+' px'])],c.h||0)}<input type="color" data-wf="c" data-k="${k}" value="${c.c||'#8B5CF6'}" aria-label="Couleur">${c.c?`<button class="btn sm" data-a="wnocolor" data-k="${k}">Sans couleur</button>`:''}<button class="btn sm" data-a="whide" data-k="${k}">Masquer</button></div>`}
+const wDef={};let wRO;
+function span(el){el.style.gridRowEnd='span '+Math.ceil((el.offsetHeight+16)/8)}
 function applyHome(){
-  if(ui.page!=='accueil')return;const v=$('#view'),grid=v.querySelector('.grid');if(!grid)return;
+  wRO?.disconnect();if(ui.page!=='accueil')return;const v=$('#view'),grid=v.querySelector('.grid');if(!grid)return;
   const{order,hidden}=homeCfg(),secs={};grid.querySelectorAll(':scope>section').forEach(s=>{const h=HOME.find(x=>x[2]&&x[2]===s.querySelector('h2')?.textContent);if(h)secs[h[0]]=s});
-  const kp=v.querySelector('.kpi');if(kp){kp.style.cssText='grid-column:1/-1;margin:0';secs.kpi=kp}
-  for(const k of order){const s=secs[k];if(s)hidden.includes(k)?s.remove():grid.appendChild(s)}
+  const kp=v.querySelector('.kpi');if(kp){const box=document.createElement('section');kp.style.margin=0;box.appendChild(kp);secs.kpi=box}
+  wRO=new ResizeObserver(a=>a.forEach(x=>span(x.target)));grid.classList.add('wgrid');grid.classList.toggle('wedit',!!ui.homeEdit);
+  for(const k of order){const s=secs[k];if(!s)continue;if(hidden.includes(k)){s.remove();continue}
+    const c=wcfg(k);wDef[k]=+(s.className.match(/\bs(\d+)\b/)?.[1]||12);
+    s.dataset.wk=k;s.dataset.w=c.w||wDef[k];s.style.gridColumn='span '+s.dataset.w;
+    if(c.h){s.style.height=c.h*80+'px';s.style.overflow='auto'}
+    if(c.c){s.style.borderColor=c.c;s.style.background=`linear-gradient(160deg,${c.c}30,${c.c}0d),var(--card,#171a24)`}
+    const t=s.querySelector('h2');if(c.t){if(t)t.textContent=c.t;else s.insertAdjacentHTML('afterbegin',`<h2 style="margin-bottom:10px">${esc(c.t)}</h2>`)}
+    if(ui.homeEdit)s.insertAdjacentHTML('afterbegin',wTools(k)+`<span class="wsize" data-k="${k}" aria-hidden="true">◢</span>`);
+    grid.appendChild(s);span(s);wRO.observe(s)}
 }
+document.head.insertAdjacentHTML('beforeend',`<style>.grid.wgrid{grid-auto-rows:8px;row-gap:0;grid-auto-flow:row dense;align-items:start}.wgrid>[data-wk]{min-width:0;position:relative}
+.wgrid .kpi{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}.wedit>[data-wk]{outline:2px dashed #8B5CF6;outline-offset:2px}.wtools{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;align-items:center}.wtools .in{width:auto;flex:1 1 110px}.wdrag{cursor:grab;touch-action:none}.wsize{position:absolute;right:4px;bottom:2px;cursor:nwse-resize;touch-action:none;font-size:22px;padding:6px;color:#8B5CF6}.wdragging{opacity:.55}
+@media(max-width:1100px){.wgrid>[data-w="3"],.wgrid>[data-w="4"]{grid-column:span 6!important}.wgrid>[data-w="8"]{grid-column:span 12!important}}@media(max-width:700px){.wgrid>[data-wk]{grid-column:1/-1!important}.wsize{cursor:ns-resize}}</style>`);
+function saveOrder(){const vis=[...document.querySelectorAll('.wgrid>[data-wk]')].map(e=>e.dataset.wk);setHome({order:[...vis,...homeCfg().order.filter(k=>!vis.includes(k))]})}
+document.addEventListener('pointerdown',e=>{const h=e.target.closest('.wdrag,.wsize');if(!h||e.button)return;e.preventDefault();
+  const k=h.dataset.k,el=h.closest('[data-wk]'),g=el.parentNode,move=h.classList.contains('wdrag'),r=el.getBoundingClientRect(),x=e.clientX,y=e.clientY;let last,w,ht,moved;
+  if(move)el.classList.add('wdragging');
+  const mv=ev=>{moved=true;
+    if(move){if(ev.clientY<70)scrollBy(0,-14);if(ev.clientY>innerHeight-90)scrollBy(0,14);
+      const t=document.elementFromPoint(ev.clientX,ev.clientY)?.closest('.wgrid>[data-wk]');
+      if(t&&t!==el&&t!==last){const kids=[...g.children];kids.indexOf(el)<kids.indexOf(t)?t.after(el):t.before(el)}last=t===el?last:t}
+    else{const col=(g.clientWidth+16)/12,dx=ev.clientX-x,dy=ev.clientY-y;
+      if(innerWidth>700&&Math.abs(dx)>20){const n=(r.width+dx+16)/col;w=WID.map(a=>a[0]).reduce((a,b)=>Math.abs(b-n)<Math.abs(a-n)?b:a);el.dataset.w=w;el.style.gridColumn='span '+w}
+      if(Math.abs(dy)>20){ht=Math.max(2,Math.min(10,Math.round((r.height+dy)/80)));el.style.height=ht*80+'px';el.style.overflow='auto';span(el)}}};
+  const up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);el.classList.remove('wdragging');
+    if(!moved)return;if(move){saveOrder();render()}else setW(k,{...(w&&{w}),...(ht&&{h:ht})})};
+  addEventListener('pointermove',mv);addEventListener('pointerup',up);addEventListener('pointercancel',up)});
+document.addEventListener('keydown',e=>{const h=e.target.closest?.('.wdrag'),d={ArrowUp:-1,ArrowLeft:-1,ArrowDown:1,ArrowRight:1}[e.key];if(!h||!d)return;e.preventDefault();
+  const el=h.closest('[data-wk]'),t=d<0?el.previousElementSibling:el.nextElementSibling;if(!t)return;d<0?t.before(el):t.after(el);saveOrder();render();$(`.wdrag[data-k="${el.dataset.wk}"]`)?.focus()});
+document.addEventListener('change',e=>{const f=e.target.dataset?.wf;if(!f)return;const v=e.target.value;setW(e.target.dataset.k,{[f]:f==='w'||f==='h'?+v:v.trim()})});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a=wadd],[data-a=whide],[data-a=wnocolor],[data-a=wreset]');if(!b)return;const k=b.dataset.k,a=b.dataset.a,{hidden}=homeCfg();
+  if(a==='wnocolor')return setW(k,{c:''});
+  setHome(a==='wreset'?{order:[],hidden:[],cfg:{}}:{hidden:a==='whide'?[...hidden,k]:hidden.filter(x=>x!==k)});render()});
 /* ----- sauvegardes locales (dans le navigateur de cet appareil) ----- */
 let bakIdx=[],bakBusy=false;
 const sig=t=>{let h=0;for(let i=0;i<t.length;i+=7)h=(h*31+t.charCodeAt(i))|0;return t.length+':'+h};
@@ -1628,7 +1668,7 @@ document.addEventListener('change',async e=>{
   const t=e.target,d=t.dataset||{};
   if('pref' in d){const p=prefs();p[d.pref]=t.type==='checkbox'?t.checked:d.num?+t.value:t.value;setPrefs(p);applyLook();render();return}
   if(d.notif){put('settings',{...S(),notif:{...nf(),[d.notif]:t.checked}});render();return}
-  if(d.home){const h=homeCfg();put('settings',{...S(),home:{order:h.order,hidden:t.checked?h.hidden.filter(k=>k!==d.home):[...h.hidden,d.home]}});render();return}
+  if(d.home){const h=homeCfg();put('settings',{...S(),home:{...S().home,order:h.order,hidden:t.checked?h.hidden.filter(k=>k!==d.home):[...h.hidden,d.home]}});render();return}
   if(d.cc){put('settings',{...S(),cc:{...(S().cc||{}),[d.cc]:t.value}});render();return}
   if(t.id==='rsel'&&t.files[0]){try{const x=JSON.parse(await t.files[0].text());if(x.app!=='orbite'||!x.docs)throw 0;restoreDialog('Restaurer depuis un fichier',{docs:x.docs,files:x.files||{}})}catch(err){toast('Ce fichier n’est pas une copie d’Orbite.')}t.value=''}
 });
@@ -1637,7 +1677,7 @@ document.addEventListener('click',async e=>{
   if(a.dataset.accent){setPrefs({...prefs(),accent:a.dataset.accent});applyLook();render();return}
   const ts=+a.dataset.ts;
   switch(a.dataset.a){
-    case'hmv':{const h=homeCfg(),i=h.order.indexOf(a.dataset.k),j=i+ +a.dataset.d;if(j<0||j>=h.order.length)break;[h.order[i],h.order[j]]=[h.order[j],h.order[i]];put('settings',{...S(),home:{order:h.order,hidden:h.hidden}});render();break}
+    case'hmv':{const h=homeCfg(),i=h.order.indexOf(a.dataset.k),j=i+ +a.dataset.d;if(j<0||j>=h.order.length)break;[h.order[i],h.order[j]]=[h.order[j],h.order[i]];put('settings',{...S(),home:{...S().home,order:h.order,hidden:h.hidden}});render();break}
     case'ccreset':{const s={...S()};delete s.cc;put('settings',s);render();toast('Couleurs d’origine rétablies');break}
     case'bknow':{if(!await makeBackup('Manuelle',false))return toast('Sauvegarde impossible (stockage indisponible ou plein).');render();toast('Sauvegarde créée');break}
     case'bkres':{const b=await dbGet('bak:'+ts).catch(()=>null);if(!b)return toast('Cette sauvegarde est introuvable.');restoreDialog('Restaurer la sauvegarde du '+fd(iso(new Date(ts)),{day:'numeric',month:'long'}),{docs:b.docs});break}
