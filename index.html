@@ -484,7 +484,7 @@ const str=x=>typeof x==='string'?x:'';
 const num=(x,d=0)=>Number.isFinite(+x)?+x:d;
 const isDate=x=>/^\d{4}-\d\d-\d\d$/.test(x),isTime=x=>/^\d\d:\d\d$/.test(x),isId=x=>/^[\w-]+$/.test(x);
 function clean(k,v){
-  if(k==='settings'){const o=v&&typeof v==='object'?v:{};const col=x=>/^#[0-9a-fA-F]{6}$/.test(x),bad=new Set(['__proto__','constructor','prototype']),HK=['kpi','prod','fin','taches','cal','obj','hab','proj','notes'];
+  if(k==='settings'){const o=v&&typeof v==='object'?v:{};const col=x=>/^#[0-9a-fA-F]{6}$/.test(x),bad=new Set(['__proto__','constructor','prototype']),HK=['resume','prio','progres','semaine','kpi','prod','fin','taches','cal','obj','hab','proj','notes'];
     const cc={};if(o.cc&&typeof o.cc==='object')for(const[c,v]of Object.entries(o.cc))if(!bad.has(c)&&c.length<=30&&col(v))cc[c]=v;
     const home={order:[...new Set((Array.isArray(o.home?.order)?o.home.order:[]).filter(x=>HK.includes(x)))],hidden:[...new Set((Array.isArray(o.home?.hidden)?o.home.hidden:[]).filter(x=>HK.includes(x)))]};
     const notif={};for(const x of['late','today','habits','goals'])notif[x]=o.notif?.[x]!==false;
@@ -494,6 +494,7 @@ function clean(k,v){
     for(const f of['title','name','desc','note','body','label','unit','cat','project','icon','parent','obs'])if(f in o)o[f]=str(o[f]);
     if(o.project&&!isId(o.project))o.project='';if(o.parent&&!isId(o.parent))o.parent='';
     if('order'in o)o.order=num(o.order);
+    if('focus'in o&&!isDate(o.focus))o.focus='';
     if('banner'in o&&!/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(o.banner))o.banner='';
     if(k==='contenus'){o.html=safeHtml(o.html);o.created=num(o.created);o.upd=num(o.upd);o.type=str(o.type);if(!KINDS[o.kind])o.kind='cours';for(const f of['statement','solution','correction','grade','diff','progress'])if(f in o)o[f]=str(o[f]);
       if(o.source&&!isId(o.source))o.source='';
@@ -791,7 +792,8 @@ accueil(){
   const m=today().slice(0,7),cats={};monthTx(m).filter(x=>x.type==='exp').forEach(x=>cats[x.cat]=(cats[x.cat]||0)+x.amount);
   const cl=Object.entries(cats).sort((a,b)=>b[1]-a[1]);
   const q=L('notes').find(n=>n.id==='quick');
-  return`<div class="page"><div class="ph"><div><h1>${greet()}</h1><p>${fd(today(),{weekday:'long',day:'numeric',month:'long',year:'numeric'})}. Voici ta vue d’ensemble.</p></div></div>
+  return`<div class="page"><div class="ph"><div><h1>${greet()}</h1><p>${fd(today(),{weekday:'long',day:'numeric',month:'long',year:'numeric'})}. Voici ta vue d’ensemble.</p></div><button class="btn sm" data-a="hedit" aria-expanded="${!!ui.homeEdit}">${ui.homeEdit?'Terminer':'Personnaliser'}</button></div>
+  ${ui.homeEdit?`<div style="margin-bottom:16px">${W('','Mes cartes','Coche pour afficher, flèches pour déplacer','',homeList())}</div>`:''}
   ${hasDemo()?`<div class="banner"><span>Tu vois des <b>données d’exemple</b>. Tu peux les modifier ou les retirer.</span><button class="btn sm" data-a="undemo">Supprimer les exemples</button></div>`:''}
   ${!T.length&&!L('events').length&&!G.length&&!H.length?`<div class="banner"><span>Tout est vide pour l’instant. Ajoute ta première tâche ou charge des exemples pour découvrir Orbite.</span><button class="btn sm pri" data-a="demo">Charger des exemples</button></div>`:''}
   <div class="kpi">
@@ -801,6 +803,7 @@ accueil(){
    <div class="card stat"><span class="chip" style="--c:#FBBF24">${ic('wallet',20)}</span><div><b>${money(sp)}</b><small>${bud?`${Math.round(sp/bud*100)} % du budget du mois`:'Dépenses du mois'}</small></div></div>
   </div>
   <div class="grid">
+  ${dayCards()}
   ${W('s8','Productivité','Tâches terminées par jour','',`<div class="prod"><div class="pbig"><b>${tot}</b><span>terminées sur 7 jours</span>${delta===null?'':`<em class="${delta<0?'neg':''}">${delta>=0?'+':''}${delta} % vs semaine précédente</em>`}</div><div class="bars">${days.map((d,i)=>`<div class="bc ${d===today()?'t':''}"><div class="bt"><div class="bar ${d===today()?'t':''}" data-v="${cnt[i]}" style="--h:${cnt[i]?20+80*cnt[i]/mx:14}%;animation-delay:${i*50}ms" title="${fd(d,{weekday:'long',day:'numeric',month:'short'})} : ${cnt[i]}"></div></div><span>${fd(d,{weekday:'short'}).slice(0,3)}</span></div>`).join('')}</div></div>`)}
   ${W('s4 glass','Finances',fd(today(),{month:'long'}),lnk('finances','Détails'),cl.length||bud?`<div class="fin"><div class="donut" style="--g:conic-gradient(${donut(cl.map(([c,v])=>[CATS[c]||'#9299A8',v]),sp||1)})"><div><b>${money(sp)}</b><small>dépensés</small></div></div><div class="leg">${cl.slice(0,4).map(([c,v])=>`<div style="--c:${CATS[c]||'#9299A8'}"><i></i><span>${esc(c)}</span><span>${money(v)}</span></div>`).join('')||'<span class="mute">Aucune dépense</span>'}</div></div>${bud?`<div style="margin-top:14px"><div class="gi"><div class="top2"><b>Budget</b><span>${money(Math.max(0,bud-sp))} restants</span></div><div class="bar2 ${sp>bud?'over':''}" style="--p:${Math.min(100,sp/bud*100)}%"><i></i></div></div></div>`:''}`:emp('Aucune dépense ce mois-ci.',`<br><button class="btn sm" data-a="q" data-k="tx">Ajouter une dépense</button>`))}
   ${W('s6','Tâches',late?`${late} en retard`:'À faire en priorité',lnk('taches'),`<input class="qa" id="qa" placeholder="Ajouter une tâche pour aujourd’hui, puis Entrée" aria-label="Ajouter une tâche rapidement"><div class="list">${first.map(taskRow).join('')||emp('Rien à faire. Profites-en !')}</div>`)}
@@ -1487,7 +1490,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)flushNotes(
 boot();
 /* ---------- réglages : accueil, couleurs, notifications, affichage, vues, sauvegardes, données ---------- */
 const CATS0={...CATS},ACCENTS=['#8B5CF6','#38BDF8','#34D399','#FBBF24','#F472B6','#FB923C'];
-const HOME=[['kpi','Chiffres clés',''],['prod','Productivité','Productivité'],['fin','Finances','Finances'],['taches','Tâches','Tâches'],['cal','Calendrier','Calendrier'],['obj','Objectifs','Objectifs'],['hab','Habitudes','Habitudes'],['proj','Projets','Projets'],['notes','Notes rapides','Notes rapides']];
+const HOME=[['resume','Résumé de la journée','Résumé de la journée'],['prio','Priorités du jour','Priorités du jour'],['progres','Progression quotidienne','Progression quotidienne'],['semaine','Récapitulatif de la semaine','Récapitulatif de la semaine'],['kpi','Chiffres clés',''],['prod','Productivité','Productivité'],['fin','Finances','Finances'],['taches','Tâches','Tâches'],['cal','Calendrier','Calendrier'],['obj','Objectifs','Objectifs'],['hab','Habitudes','Habitudes'],['proj','Projets','Projets'],['notes','Notes rapides','Notes rapides']];
 const TABS=[['taches','Tâches',['tasks']],['calendrier','Calendrier',['events']],['objectifs','Objectifs',['goals']],['projets','Projets',['projects']],['finances','Finances',['tx']],['habitudes','Habitudes',['habits']],['notes','Notes',['notes']],['formations','Formations (matières, chapitres, contenus)',['formations','matieres','chapitres','contenus']],['reglages','Réglages (accueil, couleurs, notifications)',['settings']]];
 const tabCount=(src,t)=>TABS.find(x=>x[0]===t)[2].reduce((n,k)=>n+(k==='settings'?(src[k]?1:0):(src[k]?.v||[]).length),0);
 /* préférences propres à cet appareil (affichage, vues de départ, sauvegardes) */
@@ -1502,12 +1505,38 @@ function applyLook(){
   document.body.classList.toggle('dense',p.dense);document.body.classList.toggle('calm',p.calm);
   for(const k of Object.keys(CATS))if(!(k in CATS0))delete CATS[k];Object.assign(CATS,CATS0,S().cc||{});
 }
-function homeCfg(){const h=S().home||{},ok=k=>HOME.some(x=>x[0]===k),o=(h.order||[]).filter(ok);return{order:[...new Set([...o,...HOME.map(x=>x[0])])],hidden:(h.hidden||[]).filter(ok)}}
+function homeCfg(){const h=S().home||{},ok=k=>HOME.some(x=>x[0]===k),o=(h.order||[]).filter(ok);const all=[...o];HOME.forEach(([k],i)=>{if(!all.includes(k))all.splice(i?all.indexOf(HOME[i-1][0])+1:0,0,k)});return{order:all,hidden:(h.hidden||[]).filter(ok)}}
+function homeList(){const h=homeCfg();return`<div class="list">${h.order.map((k,i)=>{const n=HOME.find(x=>x[0]===k)[1],bt=(d,t,off,icn)=>`<button class="ib" style="width:36px;height:36px" data-a="hmv" data-k="${k}" data-d="${d}" aria-label="${t} ${n}" ${off?'disabled':''}>${ic(icn)}</button>`;return`<div class="row" style="padding:4px 10px"><label class="g" style="display:flex;gap:10px;align-items:center"><input type="checkbox" data-home="${k}" ${h.hidden.includes(k)?'':'checked'}>${n}</label>${bt(-1,'Monter',!i,'up')}${bt(1,'Descendre',i===h.order.length-1,'down')}</div>`}).join('')}</div>`}
+/* ----- cartes du jour et de la semaine ----- */
+const focusT=()=>L('tasks').filter(t=>t.focus===today()).slice(0,3);
+function dayCards(){
+  const d=today(),T=L('tasks'),H=L('habits'),F=focusT(),wk=monday(d),end=add(wk,6);
+  const due=T.filter(t=>!t.done&&((t.due&&t.due<=d)||t.focus===d)).sort(sortT),fait=T.filter(t=>t.doneAt===d&&t.done).length,tot=fait+due.length,pct=tot?Math.round(fait/tot*100):0;
+  const ev=evs(d,d).filter(e=>!e.cancel),hab=H.filter(h=>hActive(h,d)&&!habitDone(h,d));
+  const head=x=>`<p class="mute" style="margin:10px 0 4px">${x}</p>`,list=(a,f,vide)=>`<div class="list">${a.map(f).join('')||`<span class="mute">${vide}</span>`}</div>`;
+  const bar=p=>`<div class="bar2" style="--p:${p}%"><i></i></div>`;
+  const resume=head(`Événements (${ev.length})`)+list(ev,e=>`<button class="row" data-a="ee" data-id="${e.id}"><i class="pdot" style="--c:${e.color};width:10px;height:10px"></i><div class="g"><div class="t">${esc(e.title)}</div><div class="m">${e.start?e.start+(e.end?'–'+e.end:''):'Toute la journée'}</div></div></button>`,'Aucun événement')
+    +head(`Tâches (${due.length})`)+list(due.slice(0,5),taskRow,'Aucune tâche à faire')+(due.length>5?lnk('taches',`+ ${due.length-5} autres`):'')
+    +head(`Habitudes (${hab.length})`)+list(hab,h=>`<div class="row"><button class="ck" data-a="ht" data-id="${h.id}" data-d="${d}" aria-label="Cocher ${esc(h.name)}">${ic('tick',14)}</button><div class="g"><div class="t">${esc(h.name)}</div></div></div>`,'Rien à cocher');
+  const libres=T.filter(t=>!t.done&&t.focus!==d).sort(sortT);
+  const prio=`<div class="list">${F.map((t,i)=>`<div style="display:flex;gap:8px;align-items:center"><b>${i+1}</b><div style="flex:1;min-width:0">${taskRow(t)}</div><button class="ib" data-a="punset" data-id="${t.id}" aria-label="Retirer des priorités : ${esc(t.title)}">${ic('x',14)}</button></div>`).join('')}</div>`
+    +(F.length<3?`${libres.length?`<select class="in" id="psel" aria-label="Choisir une tâche prioritaire" style="margin-top:10px"><option value="">Choisir une tâche…</option>${libres.map(t=>`<option value="${t.id}">${esc(t.title)}</option>`).join('')}</select>`:''}<input class="qa" id="pnew" placeholder="Ou écris une priorité, puis Entrée" aria-label="Nouvelle priorité" style="margin-top:8px">`:'');
+  const prog=`<div class="prod"><div class="pbig"><b>${pct} %</b><span>${tot?`${fait} sur ${tot} tâches terminées`:'Aucune tâche prévue aujourd’hui'}</span></div></div>${bar(pct)}`;
+  const win=T.filter(t=>t.done&&t.doneAt>=wk&&t.doneAt<=end),rest=T.filter(t=>!t.done&&t.due&&t.due<=end).sort(sortT);
+  let hok=0,hn=0;for(let x=wk;x<=d;x=add(x,1))for(const h of H)if(hActive(h,x)){hn++;if(habitDone(h,x))hok++}
+  const sem=head(`Réussites : ${win.length} tâche(s) terminée(s)${hn?`, habitudes cochées ${hok}/${hn}`:''}`)+(hn?bar(hok/hn*100):'')+list(win.slice(0,5),taskRow,'Pas encore de tâche terminée')+head(`Restantes d’ici dimanche (${rest.length})`)+list(rest.slice(0,5),taskRow,'Rien en attente')+(rest.length>5||win.length>5?lnk('taches','Voir toutes les tâches'):'');
+  return W('s6','Résumé de la journée','Aujourd’hui','',resume)+W('s6','Priorités du jour',`${F.length} sur 3 choisies`,'',prio)+W('s6','Progression quotidienne','Tâches du jour et en retard','',prog)+W('s6','Récapitulatif de la semaine',`Du ${fd(wk,{day:'numeric',month:'short'})} au ${fd(end,{day:'numeric',month:'short'})}`,'',sem);
+}
+function setFocus(id,v){const t=byId('tasks',id);if(!t||(v&&focusT().length>=3))return;save('tasks',{...t,focus:v,upd:Date.now()});render()}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a=punset],[data-a=hedit]');if(!b)return;if(b.dataset.a==='hedit'){ui.homeEdit=!ui.homeEdit;render()}else setFocus(b.dataset.id,'')});
+document.addEventListener('change',e=>{if(e.target.id==='psel'&&e.target.value)setFocus(e.target.value,today())});
+document.addEventListener('keydown',e=>{const v=e.target.id==='pnew'&&e.key==='Enter'&&e.target.value.trim();if(!v||focusT().length>=3)return;
+  save('tasks',{id:uid(),title:v,due:today(),prio:1,project:'',note:'',done:false,doneAt:null,focus:today()});render();$('#pnew')?.focus()});
 function applyHome(){
   if(ui.page!=='accueil')return;const v=$('#view'),grid=v.querySelector('.grid');if(!grid)return;
   const{order,hidden}=homeCfg(),secs={};grid.querySelectorAll(':scope>section').forEach(s=>{const h=HOME.find(x=>x[2]&&x[2]===s.querySelector('h2')?.textContent);if(h)secs[h[0]]=s});
+  const kp=v.querySelector('.kpi');if(kp){kp.style.cssText='grid-column:1/-1;margin:0';secs.kpi=kp}
   for(const k of order){const s=secs[k];if(s)hidden.includes(k)?s.remove():grid.appendChild(s)}
-  if(hidden.includes('kpi'))v.querySelector('.kpi')?.remove();
 }
 /* ----- sauvegardes locales (dans le navigateur de cet appareil) ----- */
 let bakIdx=[],bakBusy=false;
@@ -1574,7 +1603,7 @@ function settingsPage(){
   return`<div class="page"><div class="ph"><div><h1>Paramètres</h1><p>Profil, accueil, affichage, sauvegardes et données</p></div></div>
   <div class="grid">${W('s6','Profil','','',`<label class="l" for="sn">Prénom</label><input class="in" id="sn" value="${esc(s.name)}" maxlength="30" placeholder="Pour te saluer" autocomplete="given-name">`)}
   ${W('s6','Budget','','',`<div class="fg"><div class="half"><label class="l" for="sb">Budget mensuel</label><input class="in" id="sb" type="number" min="0" step="10" value="${s.budget||''}" placeholder="0"></div><div class="half"><label class="l" for="sc">Devise</label><input class="in" id="sc" value="${esc(s.cur)}" maxlength="4"></div></div>`)}
-  ${W('s6','Personnalisation de l’accueil','Affiche, masque et réordonne les blocs','',`<div class="list">${h.order.map((k,i)=>{const n=HOME.find(x=>x[0]===k)[1];return`<div class="row" style="padding:4px 10px"><label class="g" style="display:flex;gap:10px;align-items:center"><input type="checkbox" data-home="${k}" ${h.hidden.includes(k)?'':'checked'}>${n}</label>${k==='kpi'?'':`<button class="ib" style="width:32px;height:32px" data-a="hmv" data-k="${k}" data-d="-1" aria-label="Monter ${n}" ${i<=1?'disabled':''}>${ic('up')}</button><button class="ib" style="width:32px;height:32px" data-a="hmv" data-k="${k}" data-d="1" aria-label="Descendre ${n}" ${i===h.order.length-1?'disabled':''}>${ic('down')}</button>`}</div>`}).join('')}</div>`)}
+  ${W('s6','Personnalisation de l’accueil','Affiche, masque et réordonne les blocs','',`${homeList()}`)}
   ${W('s6','Couleurs des catégories','Catégories de dépenses (Finances et Accueil)','',`<div class="list">${cats.map(c=>`<label class="row" style="gap:10px;padding:6px 10px"><input type="color" data-cc="${esc(c)}" value="${cc[c]||'#9299A8'}" aria-label="Couleur de ${esc(c)}" style="width:40px;height:30px;border:0;background:none;padding:0"><span class="g">${esc(c)}</span></label>`).join('')}</div><button class="btn sm" style="margin-top:10px" data-a="ccreset">Remettre les couleurs d’origine</button>`)}
   ${W('s6','Notifications','Ce qui apparaît dans la cloche','',`<div class="list">${cb('data-notif','late','Tâches en retard',nfc.late)}${cb('data-notif','today','Événements du jour',nfc.today)}${cb('data-notif','habits','Habitudes à cocher',nfc.habits)}${cb('data-notif','goals','Échéances d’objectifs (7 jours)',nfc.goals)}</div>`)}
   ${W('s6','Affichage','Pour cet appareil','',`<label class="l">Taille du texte</label>${sel('size',[[90,'Petite (90 %)'],[100,'Normale (100 %)'],[110,'Grande (110 %)'],[125,'Très grande (125 %)']],p.size)}<div class="list" style="margin-top:8px">${cb('data-pref','dense','Affichage compact',p.dense)}${cb('data-pref','calm','Réduire les animations',p.calm)}</div><label class="l" style="margin-top:10px">Couleur d’accent</label><div class="row" style="padding:0;background:none;gap:10px;flex-wrap:wrap">${ACCENTS.map(c=>`<button data-accent="${c}" aria-label="Accent ${c}" aria-pressed="${p.accent===c}" style="width:32px;height:32px;border-radius:50%;background:${c};box-shadow:${p.accent===c?'0 0 0 3px var(--bg),0 0 0 5px '+c:'none'}"></button>`).join('')}</div>`)}
@@ -1608,7 +1637,7 @@ document.addEventListener('click',async e=>{
   if(a.dataset.accent){setPrefs({...prefs(),accent:a.dataset.accent});applyLook();render();return}
   const ts=+a.dataset.ts;
   switch(a.dataset.a){
-    case'hmv':{const h=homeCfg(),i=h.order.indexOf(a.dataset.k),j=i+ +a.dataset.d;if(j<1||j>=h.order.length)break;[h.order[i],h.order[j]]=[h.order[j],h.order[i]];put('settings',{...S(),home:{order:h.order,hidden:h.hidden}});render();break}
+    case'hmv':{const h=homeCfg(),i=h.order.indexOf(a.dataset.k),j=i+ +a.dataset.d;if(j<0||j>=h.order.length)break;[h.order[i],h.order[j]]=[h.order[j],h.order[i]];put('settings',{...S(),home:{order:h.order,hidden:h.hidden}});render();break}
     case'ccreset':{const s={...S()};delete s.cc;put('settings',s);render();toast('Couleurs d’origine rétablies');break}
     case'bknow':{if(!await makeBackup('Manuelle',false))return toast('Sauvegarde impossible (stockage indisponible ou plein).');render();toast('Sauvegarde créée');break}
     case'bkres':{const b=await dbGet('bak:'+ts).catch(()=>null);if(!b)return toast('Cette sauvegarde est introuvable.');restoreDialog('Restaurer la sauvegarde du '+fd(iso(new Date(ts)),{day:'numeric',month:'long'}),{docs:b.docs});break}
