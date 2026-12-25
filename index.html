@@ -75,7 +75,12 @@ html[data-theme=light] .hc.sel{outline-color:#1C2321}
 html[data-theme=light] .noteb{background:#1C232110;border-color:#1C232140}
 html[data-theme=light] .tag.warn,html[data-theme=light] .tag.late{background:#6D1A3618;color:#6D1A36}
 html[data-theme=light]{--bad:#6D1A36;--ac2:#1D55DB}
-html[data-theme=light] .av,html[data-theme=light] .btn.pri{background:#1C2321}</style>
+html[data-theme=light] .av,html[data-theme=light] .btn.pri{background:#1C2321}
+html[data-theme=light]{--tx2:#3F3D3C}
+html[data-theme=light] .mute,html[data-theme=light] .m,html[data-theme=light] .card p,html[data-theme=light] .ph p{color:#3F3D3C;opacity:1}
+html[data-theme=light] ::placeholder{color:#5C5A59;opacity:1}
+html[data-theme=light] .ned:empty::before{color:#5C5A59;opacity:1}
+html[data-theme=light] .sec,html[data-theme=light] .gtm,html[data-theme=light] .hb span{color:#3F3D3C}</style>
 <style id="dock">
 .side hr,.dav,#tip{display:none}
 @media(min-width:701px){
@@ -1570,20 +1575,20 @@ document.addEventListener('change',async e=>{
 function grow(t){t.style.height='auto';t.style.height=(t.scrollHeight+2)+'px'}
 function growAll(r=document){r.querySelectorAll('textarea').forEach(grow)}
 /* ----- images dans les notes : le texte garde un repère, l’image réduite reste dans la note (donc synchronisée) ----- */
-const IMG_RE=/\[\[img:(\w+)\]\]/g,noImg=t=>String(t||'').replace(IMG_RE,' 🖼 ');
+const IMG_RE=/\[\[img:(\w+(?::\d+)?)\]\]/g,noImg=t=>String(t||'').replace(IMG_RE,' 🖼 ');
 function readEd(root){let out='',imgs={};const walk=p=>p.childNodes.forEach(c=>{
-  if(c.nodeType===3)out+=c.data;else if(c.nodeName==='IMG'){if(c.src.startsWith('data:image/')){const i=c.dataset.i||uid().replace(/\W/g,'');c.dataset.i=i;imgs[i]=c.getAttribute('src');out+=`[[img:${i}]]`}}
+  if(c.nodeType===3)out+=c.data;else if(c.nodeName==='IMG'){if(c.src.startsWith('data:image/')){const i=c.dataset.i||uid().replace(/\W/g,'');c.dataset.i=i;imgs[i]=c.getAttribute('src');out+=`[[img:${i}${c.dataset.w?':'+c.dataset.w:''}]]`}}
   else if(c.nodeName==='BR'){if(c.nextSibling)out+='\n'}else{if(/^(DIV|P|LI)$/.test(c.nodeName)&&c.previousSibling)out+='\n';walk(c)}});walk(root);return{text:out,imgs}}
 let edRange=null;
 document.addEventListener('selectionchange',()=>{const s=getSelection();if(s.rangeCount&&(s.anchorNode?.nodeType===3?s.anchorNode.parentElement:s.anchorNode)?.closest('.ned'))edRange=s.getRangeAt(0).cloneRange()});
 function shrink(file){return new Promise((ok,ko)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const k=Math.min(1,1200/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);let d=c.toDataURL('image/webp',.7);if(!d.startsWith('data:image/webp'))d=c.toDataURL('image/jpeg',.7);ok(d)};im.onerror=()=>{URL.revokeObjectURL(u);ko()};im.src=u})}
 async function addImgs(ed,files,range){for(const f of[...files].filter(f=>f.type.startsWith('image/'))){let d;try{d=await shrink(f)}catch(e){toast('Image illisible');continue}
   if(!ed.isConnected)ed=$(`.ned[data-n="${ed.dataset.n}"]`);if(!ed)return;
-  const img=new Image();img.src=d;img.alt='Capture';
+  const img=new Image();img.src=d;img.alt='Capture';img.draggable=false;
   if(!range||!ed.contains(range.startContainer)){range=document.createRange();range.selectNodeContents(ed);range.collapse(false)}
   range.deleteContents();range.insertNode(img);range.setStartAfter(img);range.collapse(true);ed.focus();getSelection().removeAllRanges();getSelection().addRange(range);ed.dispatchEvent(new Event('input',{bubbles:true}))}}
 function editor(ta){const ed=document.createElement('div'),id=ta.dataset.n||'quick';ed.className='ned';ed.contentEditable='true';ed.dataset.n=id;ed.setAttribute('role','textbox');ed.setAttribute('aria-multiline','true');ed.setAttribute('aria-label',ta.getAttribute('aria-label')||'Note');ed.dataset.ph=ta.placeholder||'Écris ici…';
-  const n=byId('notes',id);ta.value.split(IMG_RE).forEach((p,i)=>{if(i%2){const u=n?.imgs?.[p];if(u){const im=new Image();im.src=u;im.dataset.i=p;im.alt='Capture';ed.append(im)}}else if(p)ed.append(p)});
+  const n=byId('notes',id);ta.value.split(IMG_RE).forEach((p,i)=>{if(i%2){const[k,w]=p.split(':'),u=n?.imgs?.[k];if(u){const im=new Image();im.src=u;im.dataset.i=k;im.draggable=false;if(w){im.dataset.w=w;im.style.width=w+'%'}im.alt='Capture';ed.append(im)}}else if(p)ed.append(p)});
   Object.defineProperty(ed,'value',{get:()=>readEd(ed).text});ed.readImgs=()=>readEd(ed).imgs;
   const l=document.createElement('label');l.className='lnk nadd';l.innerHTML='＋ Ajouter une image<input type="file" accept="image/*" multiple hidden>';
   l.querySelector('input').onchange=e=>{addImgs(ed,[...e.target.files],edRange?.cloneRange());e.target.value=''};ta.replaceWith(ed);ed.after(l)}
@@ -1593,7 +1598,41 @@ document.addEventListener('paste',e=>{const ed=e.target.closest?.('.ned')||e.tar
   if(f.length)addImgs(ed,f,getSelection().rangeCount?getSelection().getRangeAt(0).cloneRange():null);else document.execCommand('insertText',false,e.clipboardData.getData('text/plain'))});
 document.addEventListener('dragover',e=>{if(e.target.closest?.('.ned')&&e.dataTransfer.types.includes('Files'))e.preventDefault()});
 document.addEventListener('drop',e=>{const ed=e.target.closest?.('.ned');if(!ed||!e.dataTransfer.files.length)return;e.preventDefault();addImgs(ed,[...e.dataTransfer.files],document.caretRangeFromPoint?.(e.clientX,e.clientY))});
-document.addEventListener('click',e=>{if(!e.target.matches?.('.ned img'))return;const d=document.createElement('dialog');d.className='nzoom';d.innerHTML='<img alt="Capture agrandie">';d.firstChild.src=e.target.src;d.onclick=()=>d.close();d.onclose=()=>d.remove();document.body.append(d);d.showModal()});
+/* sélection d'une photo : taille, agrandir, supprimer, glisser entre les lignes */
+let pic=null,picDrag=null,picMoved=false;
+const picBar=Object.assign(document.createElement('div'),{className:'pbar',hidden:true,innerHTML:'<button data-pic="-" aria-label="Réduire la photo">−</button><button data-pic="+" aria-label="Agrandir la photo">+</button><button data-pic="z" aria-label="Voir en grand">⛶</button><button data-pic="x" aria-label="Supprimer la photo">×</button>'});document.body.append(picBar);
+function placeBar(){if(!pic?.isConnected){pic=null;picBar.hidden=true;return}const r=pic.getBoundingClientRect();picBar.hidden=false;picBar.style.top=Math.max(6,r.top+6)+'px';picBar.style.left=Math.max(6,r.right-picBar.offsetWidth-6)+'px'}
+function pick(img){pic?.classList.remove('sel');pic=img;img?.classList.add('sel');placeBar()}
+const picSaved=ed=>ed.dispatchEvent(new Event('input',{bubbles:true}));
+picBar.addEventListener('pointerdown',e=>e.preventDefault());
+picBar.addEventListener('click',e=>{const a=e.target.dataset.pic;if(!a||!pic?.isConnected)return;const ed=pic.closest('.ned');
+  if(a==='x'){const r=document.createRange();r.selectNode(pic);ed.focus();getSelection().removeAllRanges();getSelection().addRange(r);const im=pic;pick(null);document.execCommand('delete');if(im.isConnected)im.remove();picSaved(ed)}
+  else if(a==='z'){const d=document.createElement('dialog');d.className='nzoom';d.innerHTML='<img alt="Capture agrandie">';d.firstChild.src=pic.src;d.onclick=()=>d.close();d.onclose=()=>d.remove();document.body.append(d);d.showModal()}
+  else{const w=Math.max(20,Math.min(100,(+pic.dataset.w||Math.round(pic.offsetWidth/ed.clientWidth*20)*5)+(a==='+'?10:-10)));pic.dataset.w=w;pic.style.width=w+'%';picSaved(ed);placeBar()}});
+document.addEventListener('pointerdown',e=>{if(picBar.contains(e.target))return;const im=e.target.closest?.('.ned img');if(!im)return pick(null);
+  if(e.pointerType==='mouse'){e.preventDefault();pick(im)}picDrag={im,x:e.clientX,y:e.clientY,touch:e.pointerType!=='mouse',was:pic===im};picMoved=false});
+document.addEventListener('pointermove',e=>{const d=picDrag;if(!d||(d.touch&&!d.was))return;if(!picMoved&&Math.hypot(e.clientX-d.x,e.clientY-d.y)<8)return;picMoved=true;d.im.classList.add('moving');picBar.hidden=true;
+  if(e.clientY<70)scrollBy(0,-12);if(e.clientY>innerHeight-70)scrollBy(0,12);
+  const r=document.caretRangeFromPoint?.(e.clientX,e.clientY),ed=d.im.closest('.ned');if(r&&ed.contains(r.startContainer)){d.range=r;getSelection().removeAllRanges();getSelection().addRange(r)}});
+document.addEventListener('pointerup',()=>{const d=picDrag;picDrag=null;if(!d)return;d.im.classList.remove('moving');const ed=d.im.closest('.ned');if(!ed)return;
+  if(picMoved&&d.range){d.range.insertNode(d.im);picSaved(ed)}pick(d.im)});
+document.addEventListener('pointercancel',()=>{picDrag?.im.classList.remove('moving');picDrag=null});
+addEventListener('scroll',()=>{if(pic)placeBar()},true);addEventListener('resize',()=>{if(pic)placeBar()});
+new MutationObserver(()=>{if(pic&&!pic.isConnected)pick(null)}).observe($('#view'),{childList:true,subtree:true});
+
+/* ----- projet : le bouton d'ajout sur la ligne du titre ----- */
+const openAdd=new Set();
+function projHeads(){if(ui.page!=='projets'||!ui.proj)return;
+  document.querySelectorAll('#view section.card>h2').forEach(h=>{const sec=h.parentNode,t=h.textContent.trim();if(!t)return;
+    let btn=null;const mk=(label,fn)=>{const b=Object.assign(document.createElement('button'),{className:'btn sm',textContent:label});b.onclick=fn;return b},newTask=pre=>()=>openForm(FORMS.task({},{project:ui.proj,...pre}));
+    if(t==='Tâches'||t==='Notes')btn=[...sec.querySelectorAll('button,.btn')].find(x=>/^\+?\s*(Tâche|Note)$/.test(x.textContent.trim()));
+    else if(t==='Prochaines actions')btn=mk('+ Tâche',newTask({}));
+    else if(t==='Tâches prioritaires')btn=mk('+ Tâche',newTask({prio:1}));
+    else if(t==='Fichiers et documents'){btn=sec.querySelector('label.lnk');if(btn){btn.className='btn sm';btn.firstChild.textContent='+ Fichier';btn.title='2 Mo maximum'}}
+    else if(t==='Jalons'||t==='Liens utiles'){const form=sec.querySelector('.gadd');if(!form)return;form.hidden=!openAdd.has(t);btn=mk(t==='Jalons'?'+ Jalon':'+ Lien',()=>{openAdd.has(t)?openAdd.delete(t):openAdd.add(t);form.hidden=!openAdd.has(t);if(!form.hidden)form.querySelector('input').focus()})}
+    if(!btn)return;const row=document.createElement('div');row.className='shead';h.replaceWith(row);row.append(h,btn)})}
+new MutationObserver(projHeads).observe($('#view'),{childList:true,subtree:true});
+document.head.insertAdjacentHTML('beforeend','<style>.shead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}.shead h2{margin:0}.shead>.btn{flex:none;cursor:pointer;margin:0}.gadd[hidden]{display:none}.ned,.ned:focus,.ned:focus-visible{outline:0!important;box-shadow:none!important}.ned img{user-select:none;-webkit-user-drag:none;cursor:grab}.ned img.sel{outline:2px solid #8886;touch-action:none}.ned img.moving{opacity:.4}.pbar{position:fixed;z-index:90;display:flex;gap:4px;padding:4px;border-radius:99px;background:#111d;box-shadow:0 6px 18px #0006}.pbar[hidden]{display:none}.pbar button{width:34px;height:34px;border-radius:50%;color:#fff;font-size:18px}.pbar button:hover{background:#fff3}</style>');
 document.head.insertAdjacentHTML('beforeend','<style>.ned{min-height:110px;line-height:1.55;color:var(--tx2);white-space:pre-wrap;overflow-wrap:anywhere;outline:0}.ned:empty::before{content:attr(data-ph);opacity:.5}.ned img{display:block;max-width:100%;border-radius:8px;margin:8px 0;cursor:zoom-in}.nadd{cursor:pointer;align-self:flex-start}.nzoom{padding:0;border:0;background:none;max-width:95vw;max-height:95vh}.nzoom img{display:block;max-width:95vw;max-height:95vh}.nzoom::backdrop{background:#000d}</style>');
 /* ----- tâches : kanban, répétition, checklist, archives, modèles ----- */
 const COLK=[['','À faire'],['doing','En cours'],['wait','En attente'],['done','Terminé']],openSteps=new Set();
