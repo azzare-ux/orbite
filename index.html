@@ -39,6 +39,40 @@ body{background:radial-gradient(900px 480px at 85% -8%,#8B5CF622,transparent 65%
 [data-f][hidden]{display:none}
 #gbar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:30;white-space:nowrap;box-shadow:0 8px 24px #0008}
 </style>
+<style id="light">html[data-theme=light]{--bg:#FFF7F2;--bg2:#FFEDE4;--card:#FFFFFF;--line:#F2D5C7;--tx:#090446;--tx2:#685044;--ac:#69A2B0;--ac2:#2C6474;--ok:#0F7652;--warn:#8A5800;--bad:#B42318;color-scheme:light}
+html[data-theme=light] body{background:radial-gradient(900px 480px at 85% -8%,#FFCAB166,transparent 65%),radial-gradient(700px 420px at -10% 110%,#69A2B033,transparent 65%),var(--bg)}
+html[data-theme=light] .card,html[data-theme=light] .glass{background:#FFFFFF;box-shadow:0 8px 24px #68504414}
+html[data-theme=light] .glass{background:linear-gradient(135deg,#FFCAB155,#69A2B02b),#FFFFFF}
+html[data-theme=light] .card:hover,html[data-theme=light] .btn:hover,html[data-theme=light] .ib:hover,html[data-theme=light] .srch:hover{border-color:#69A2B0}
+html[data-theme=light] .sec,html[data-theme=light] .res .gh{color:#685044}
+html[data-theme=light] .row,html[data-theme=light] .tag,html[data-theme=light] .cd,html[data-theme=light] .pbig,html[data-theme=light] .gold .gbox,html[data-theme=light] .mg button{background:#0904460a}
+html[data-theme=light] .row:hover,html[data-theme=light] .cd:hover,html[data-theme=light] .nv:hover,html[data-theme=light] .gc:hover{background:#69A2B026}
+html[data-theme=light] .tag.late{background:#B423181a}
+html[data-theme=light] .tag.warn{background:#FFCAB180}
+html[data-theme=light] .tag.ok{background:#0F76521f}
+html[data-theme=light] .btn.pri{background:#090446;color:#FFFFFF;box-shadow:0 6px 16px #09044633}
+html[data-theme=light] .btn.light,html[data-theme=light] .av,html[data-theme=light] .done .ck,html[data-theme=light] .dc button.on,html[data-theme=light] .toast,html[data-theme=light] .bkc.on,html[data-theme=light] .done .bkc,html[data-theme=light] .bar::after{color:#FFFFFF}
+html[data-theme=light] .av{background:#090446}
+html[data-theme=light] .cd.t .n,html[data-theme=light] .wgh.t b{background:#090446;color:#FFFFFF}
+html[data-theme=light] .mg .l2,html[data-theme=light] .mg .l3{color:#090446}
+html[data-theme=light] .mg .l1{background:#69A2B040}
+html[data-theme=light] .mg .l2{background:#69A2B080}
+html[data-theme=light] .mg .l3{background:#69A2B0}
+html[data-theme=light] .ck,html[data-theme=light] .dc button{border-color:#9C857A}
+html[data-theme=light] .cd.s,html[data-theme=light] .gc.t,html[data-theme=light] .gfree.over,html[data-theme=light] .gc.over,html[data-theme=light] .banner{background:#69A2B022}
+html[data-theme=light] .banner{border-color:#69A2B0}
+html[data-theme=light] .bar{background:#69A2B055}
+html[data-theme=light] .note.pin{border-color:#69A2B0}
+html[data-theme=light] dialog::backdrop{background:#09044655}
+html[data-theme=light] .sheet,html[data-theme=light] .pal,html[data-theme=light] #pop{box-shadow:0 20px 60px #09044633}
+html[data-theme=light] .wgh,html[data-theme=light] .gtm.sub,html[data-theme=light] .gfree{background:#FFFFFF}
+html[data-theme=light] .gc,html[data-theme=light] .gfree,html[data-theme=light] .hl{border-color:#F2D5C7}
+html[data-theme=light] .bk,html[data-theme=light] .chip2{background:color-mix(in srgb,var(--c) 22%,#FFFFFF)}
+html[data-theme=light] .bk .bt{color:#685044}
+html[data-theme=light] .bottom{background:#FFEDE4f2}
+html[data-theme=light] .hc.sel{outline-color:#090446}
+html[data-theme=light] .noteb{background:#09044610;border-color:#09044640}</style>
+<script>try{if(JSON.parse(localStorage.getItem('orbite-prefs')).theme==='light')document.documentElement.dataset.theme='light'}catch(e){}</script>
 </head>
 <body>
 <style>
@@ -1690,12 +1724,14 @@ const tabCount=(src,t)=>TABS.find(x=>x[0]===t)[2].reduce((n,k)=>n+(k==='settings
 /* préférences propres à cet appareil (affichage, vues de départ, sauvegardes) */
 function prefs(){let o={};try{o=JSON.parse(localStorage.getItem('orbite-prefs'))||{}}catch(e){}
   const pick=(v,l,d)=>l.includes(v)?v:d;
-  return{size:pick(+o.size,[90,100,110,125],100),dense:!!o.dense,calm:!!o.calm,accent:pick(o.accent,ACCENTS,ACCENTS[0]),page:pick(o.page,NAV.map(n=>n[0]),''),cv:pick(o.cv,['jour','semaine','mois','annee'],''),tf:pick(o.tf,['todo','late','all'],''),
+  return{size:pick(+o.size,[90,100,110,125],100),dense:!!o.dense,calm:!!o.calm,theme:pick(o.theme,['dark','light'],'dark'),accent:pick(o.accent,ACCENTS,ACCENTS[0]),page:pick(o.page,NAV.map(n=>n[0]),''),cv:pick(o.cv,['jour','semaine','mois','annee'],''),tf:pick(o.tf,['todo','late','all'],''),
     bakOn:o.bakOn!==false,bakEvery:pick(+o.bakEvery,[1,6,24,168],24),bakKeep:pick(+o.bakKeep,[3,7,14,30],7)}}
 const setPrefs=p=>{try{localStorage.setItem('orbite-prefs',JSON.stringify(p))}catch(e){toast('Préférence impossible à enregistrer sur cet appareil.')}};
 const nf=()=>({late:true,today:true,habits:true,goals:true,...(S().notif||{})});
 function applyLook(){
-  const p=prefs(),r=document.documentElement;r.style.zoom=p.size===100?'':p.size/100;r.style.setProperty('--ac',p.accent);
+  const p=prefs(),r=document.documentElement;r.style.zoom=p.size===100?'':p.size/100;const light=p.theme==='light';r.dataset.theme=p.theme;
+  if(light)r.style.removeProperty('--ac');else r.style.setProperty('--ac',p.accent);
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content',light?'#FFF7F2':'#0B0D12');
   document.body.classList.toggle('dense',p.dense);document.body.classList.toggle('calm',p.calm);
   for(const k of Object.keys(CATS))if(!(k in CATS0))delete CATS[k];Object.assign(CATS,CATS0,S().cc||{});
 }
@@ -1839,7 +1875,7 @@ function settingsPage(){
   ${W('s6','Personnalisation de l’accueil','Affiche, masque et réordonne les blocs','',`${homeList()}`)}
   ${W('s6','Couleurs des catégories','Catégories de dépenses (Finances et Accueil)','',`<div class="list">${cats.map(c=>`<label class="row" style="gap:10px;padding:6px 10px"><input type="color" data-cc="${esc(c)}" value="${cc[c]||'#9299A8'}" aria-label="Couleur de ${esc(c)}" style="width:40px;height:30px;border:0;background:none;padding:0"><span class="g">${esc(c)}</span></label>`).join('')}</div><button class="btn sm" style="margin-top:10px" data-a="ccreset">Remettre les couleurs d’origine</button>`)}
   ${W('s6','Notifications','Ce qui apparaît dans la cloche','',`<div class="list">${cb('data-notif','late','Tâches en retard',nfc.late)}${cb('data-notif','today','Événements du jour',nfc.today)}${cb('data-notif','habits','Habitudes à cocher',nfc.habits)}${cb('data-notif','goals','Échéances d’objectifs (7 jours)',nfc.goals)}</div>`)}
-  ${W('s6','Affichage','Pour cet appareil','',`<label class="l">Taille du texte</label>${sel('size',[[90,'Petite (90 %)'],[100,'Normale (100 %)'],[110,'Grande (110 %)'],[125,'Très grande (125 %)']],p.size)}<div class="list" style="margin-top:8px">${cb('data-pref','dense','Affichage compact',p.dense)}${cb('data-pref','calm','Réduire les animations',p.calm)}</div><label class="l" style="margin-top:10px">Couleur d’accent</label><div class="row" style="padding:0;background:none;gap:10px;flex-wrap:wrap">${ACCENTS.map(c=>`<button data-accent="${c}" aria-label="Accent ${c}" aria-pressed="${p.accent===c}" style="width:32px;height:32px;border-radius:50%;background:${c};box-shadow:${p.accent===c?'0 0 0 3px var(--bg),0 0 0 5px '+c:'none'}"></button>`).join('')}</div>`)}
+  ${W('s6','Affichage','Pour cet appareil','',`<label class="l">Thème</label>${sel('theme',[['dark','Sombre'],['light','Clair']],p.theme)}<label class="l" style="margin-top:10px">Taille du texte</label>${sel('size',[[90,'Petite (90 %)'],[100,'Normale (100 %)'],[110,'Grande (110 %)'],[125,'Très grande (125 %)']],p.size)}<div class="list" style="margin-top:8px">${cb('data-pref','dense','Affichage compact',p.dense)}${cb('data-pref','calm','Réduire les animations',p.calm)}</div><label class="l" style="margin-top:10px">Couleur d’accent (thème sombre)</label><div class="row" style="padding:0;background:none;gap:10px;flex-wrap:wrap">${ACCENTS.map(c=>`<button data-accent="${c}" aria-label="Accent ${c}" aria-pressed="${p.accent===c}" style="width:32px;height:32px;border-radius:50%;background:${c};box-shadow:${p.accent===c?'0 0 0 3px var(--bg),0 0 0 5px '+c:'none'}"></button>`).join('')}</div>`)}
   ${W('s6','Vues par défaut','Au démarrage de l’application, sur cet appareil','',`<label class="l">Page d’ouverture</label>${sel('page',[['','Celle de ton dernier passage'],...NAV.map(n=>[n[0],n[1]])],p.page)}<label class="l" style="margin-top:10px">Vue du calendrier</label>${sel('cv',[['','Semaine (par défaut)'],['jour','Jour'],['semaine','Semaine'],['mois','Mois'],['annee','Année']],p.cv)}<label class="l" style="margin-top:10px">Tâches affichées</label>${sel('tf',[['','À faire (par défaut)'],['todo','À faire'],['late','En retard'],['all','Toutes']],p.tf)}`)}
   ${W('s6','Sauvegardes automatiques','Copies gardées dans le navigateur de cet appareil, sans les fichiers joints','',`<div class="list">${cb('data-pref','bakOn','Activer les sauvegardes automatiques',p.bakOn)}</div><label class="l" style="margin-top:8px">Fréquence maximale</label>${sel('bakEvery',[[1,'Toutes les heures'],[6,'Toutes les 6 heures'],[24,'Chaque jour'],[168,'Chaque semaine']],p.bakEvery)}<label class="l" style="margin-top:10px">Nombre de copies automatiques gardées</label>${sel('bakKeep',[[3,'3'],[7,'7'],[14,'14'],[30,'30']],p.bakKeep)}<p class="mute" style="margin:10px 0;font-size:12px">${bakIdx[0]?'Dernière sauvegarde : '+fd(iso(new Date(bakIdx[0].ts)),{day:'numeric',month:'long'})+' à '+new Date(bakIdx[0].ts).toTimeString().slice(0,5):'Aucune sauvegarde pour l’instant.'} Une copie n’est faite que si tes données ont changé.</p><button class="btn pri" data-a="bknow">Sauvegarder maintenant</button>`)}
   ${W('s6','Historique des sauvegardes',`${bakIdx.length} copie${bakIdx.length>1?'s':''} sur cet appareil`,bakIdx.length?'<button class="lnk" data-a="bkclear">Tout supprimer</button>':'',`<div class="list">${bak||'<p class="mute">Rien à afficher. Les copies apparaissent ici, et avant chaque import ou restauration.</p>'}</div>`)}
